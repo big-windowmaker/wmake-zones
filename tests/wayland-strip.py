@@ -54,6 +54,17 @@ class Lab:
     def __init__(self, conf=CONF, saidas=1, modo="scroll", gestos=False):
         self.tmp = tempfile.mkdtemp(prefix="wzs.", dir="/tmp")
         self.procs = []
+        self.gestos = None
+        self.log = open(self.tmp + "/wlmaker.log", "w+")
+        try:
+            self.sobe(conf, saidas, modo, gestos)
+        except BaseException as e:
+            texto = self.encerra()
+            if isinstance(e, Falha):
+                raise Falha(f"{e}\n{texto[-1500:]}") from None
+            raise
+
+    def sobe(self, conf, saidas, modo, gestos):
         self.saidas = saidas
         self.conf = self.tmp + "/home/.config/wmake-zones/wmake-zones.conf"
         os.makedirs(os.path.dirname(self.conf))
@@ -70,8 +81,7 @@ class Lab:
         self.env.update(HOME=self.tmp + "/home", XDG_CONFIG_HOME=self.tmp + "/home/.config",
                         XDG_RUNTIME_DIR=self.tmp + "/run", XDG_SESSION_TYPE="wayland", DISPLAY=self.display,
                         NO_AT_BRIDGE="1", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local", GDK_BACKEND="wayland",
-                        ASAN_OPTIONS="detect_leaks=0")
-        self.log = open(self.tmp + "/wlmaker.log", "w+")
+                        ASAN_OPTIONS="detect_leaks=0:verify_asan_link_order=0")
         with open(self.tmp + "/State.plist", "w") as f:
             f.write(ESTADO)
         extra = self.liga_gestos() if gestos else {}
@@ -240,8 +250,8 @@ class Lab:
     def vivo(self):
         return self.wlmaker.poll() is None
 
-    def fim(self):
-        saiu = self.vivo()
+    def encerra(self):
+        """Encerra os processos e apaga o HOME temporário; devolve o log do wlmaker."""
         for p in reversed(self.procs):
             if p.poll() is None:
                 p.send_signal(signal.SIGTERM)
@@ -251,9 +261,17 @@ class Lab:
             except subprocess.TimeoutExpired:
                 p.kill()
                 p.wait()
+        if self.gestos is not None:
+            os.close(self.gestos)
         self.log.seek(0)
         texto = self.log.read()
+        self.log.close()
         shutil.rmtree(self.tmp, ignore_errors=True)
+        return texto
+
+    def fim(self):
+        saiu = self.vivo()
+        texto = self.encerra()
         if not saiu:
             raise Falha("o wlmaker caiu:\n" + texto[-3000:])
         if "ERROR: AddressSanitizer" in texto or "runtime error:" in texto:
