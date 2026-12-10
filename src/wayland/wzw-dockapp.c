@@ -12,8 +12,9 @@
  * O desenho é o mesmo do dockapp do X11: a miniatura do layout do monitor
  * e as teclas Z (zonas) e M (mosaico) com LED. O estado vem do arquivo de
  * configuração, vigiado por inotify (o wlmaker grava nele a cada troca), e
- * o layout em efeito, do status do wlmaker (o automático depende do
- * monitor): parado, o processo dorme em poll() sem timeout.
+ * o layout em efeito, do status do wlmaker, relido a cada evento que ele
+ * manda (colunas, foco, áreas): parado, o processo dorme em poll() sem
+ * timeout.
  */
 #define _GNU_SOURCE
 #include "wz-config.h"
@@ -679,13 +680,17 @@ main(void)
     sigaddset(&mask, SIGINT);
     sigprocmask(SIG_BLOCK, &mask, NULL);
     int sfd = signalfd(-1, &mask, SFD_CLOEXEC);
+    char *ipc_path = wz_ipc_path("wayland");
+    int efd = wz_ipc_subscribe(ipc_path);
+    free(ipc_path);
 
     while (!a.quit) {
         while (wl_display_prepare_read(a.display) != 0)
             wl_display_dispatch_pending(a.display);
         wl_display_flush(a.display);
-        struct pollfd p[3] = { { wl_display_get_fd(a.display), POLLIN, 0 }, { ifd, POLLIN, 0 }, { sfd, POLLIN, 0 } };
-        if (poll(p, 3, -1) < 0 && errno != EINTR) {
+        struct pollfd p[4] = { { wl_display_get_fd(a.display), POLLIN, 0 }, { ifd, POLLIN, 0 }, { sfd, POLLIN, 0 },
+                               { efd, POLLIN, 0 } };
+        if (poll(p, 4, -1) < 0 && errno != EINTR) {
             wl_display_cancel_read(a.display);
             break;
         }
@@ -708,7 +713,21 @@ main(void)
         }
         if (p[2].revents & POLLIN)
             a.quit = 1;
+        if (p[3].revents & (POLLIN | POLLHUP | POLLERR)) {
+            char buf[1024];
+            ssize_t n;
+            while ((n = read(efd, buf, sizeof buf)) > 0)
+                ;
+            if (n == 0 || errno != EAGAIN) {
+                close(efd);
+                efd = -1;
+            }
+            query_layout(&a);
+            redraw(&a);
+        }
     }
+    if (efd >= 0)
+        close(efd);
     if (a.icon)
         zwlmaker_toplevel_icon_v1_destroy(a.icon);
     if (a.surface)

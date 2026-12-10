@@ -111,11 +111,10 @@ wz_ipc_server(const char *path)
     return fd;
 }
 
-int
-wz_ipc_request(const char *path, const char *cmd, char *out, size_t outlen)
+/* Conecta e manda a linha; devolve o fd (sem bloqueio) ou -1. */
+static int
+send_command(const char *path, const char *cmd)
 {
-    if (out && outlen)
-        out[0] = 0;
     if (!path)
         return -1;
     /* Sem bloquear: com a fila do servidor cheia o connect falha na hora
@@ -137,6 +136,23 @@ wz_ipc_request(const char *path, const char *cmd, char *out, size_t outlen)
         close(fd);
         return -1;
     }
+    return fd;
+}
+
+int
+wz_ipc_subscribe(const char *path)
+{
+    return send_command(path, "events");
+}
+
+int
+wz_ipc_request(const char *path, const char *cmd, char *out, size_t outlen)
+{
+    if (out && outlen)
+        out[0] = 0;
+    int fd = send_command(path, cmd);
+    if (fd < 0)
+        return -1;
     size_t got = 0, total = 0;
     for (;;) {
         struct pollfd p = { fd, POLLIN, 0 };

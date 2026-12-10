@@ -333,7 +333,14 @@ usage(void)
              "  scroll left|right|up|down|first|last|center|view-left|view-right\n"
              "                             Scrolling: focus a column or window, scroll\n"
              "  column next|previous|move-left|move-right|merge|split|width N%%|+|-\n"
-             "                             Scrolling: the active column\n"
+             "                             Scrolling: the active column; on wlmaker also\n"
+             "                             full, expand, tabbed on|off|toggle\n"
+             "  workspace next|previous|first|last|N|NAME|list\n"
+             "                             wlmaker: go to a workspace; also\n"
+             "                             move-window|move-column N|next|previous|new\n"
+             "  overview [on|off|toggle]   wlmaker, Scrolling: all workspaces at a glance\n"
+             "  events                     wlmaker: one JSON line per change (mode, output,\n"
+             "                             workspace, layout, focus) until it quits\n"
              "  picker                     choose a zone with the keyboard\n"
              "  preview TREE               show a layout for a moment, e.g. \"H(2,1)\"\n"
              "  windows [-l|-d]            open windows (-l: monitor, zone and geometry;\n"
@@ -391,6 +398,32 @@ start_daemon(char **argv)
     return -1;
 }
 
+/* Copia os eventos do wlmaker para a saída até ele fechar a conexão. */
+static int
+events(void)
+{
+    char *path = wz_ipc_path("wayland");
+    int fd = wz_ipc_subscribe(path);
+    free(path);
+    if (fd < 0) {
+        fprintf(stderr, "wmake-zones: %s\n", _("the service is not running"));
+        return 1;
+    }
+    char buf[4096];
+    for (;;) {
+        struct pollfd p = { fd, POLLIN, 0 };
+        if (poll(&p, 1, -1) < 0 && errno != EINTR)
+            break;
+        ssize_t n = read(fd, buf, sizeof buf);
+        if (n < 0 && (errno == EAGAIN || errno == EINTR))
+            continue;
+        if (n <= 0 || fwrite(buf, 1, (size_t)n, stdout) != (size_t)n || fflush(stdout) != 0)
+            break;
+    }
+    close(fd);
+    return 0;
+}
+
 /* Cliente: manda o comando ao serviço da sessão. */
 static int
 client(int argc, char **argv)
@@ -399,6 +432,8 @@ client(int argc, char **argv)
         usage();
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "events"))
+        return events();
     char cmd[WZ_IPC_MAX] = "";
     for (int i = 1; i < argc; i++) {
         if (i > 1)

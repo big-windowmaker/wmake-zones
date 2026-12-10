@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wmake-zones\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 10:50-0300\n"
+"POT-Creation-Date: 2026-12-10 19:39-0300\n"
 "PO-Revision-Date: 2026-11-09 12:00-0300\n"
 "Last-Translator: Big WindowMaker\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -49,7 +49,15 @@ msgid ""
 "  scroll left|right|up|down|first|last|center|view-left|view-right\n"
 "                             Scrolling: focus a column or window, scroll\n"
 "  column next|previous|move-left|move-right|merge|split|width N%%|+|-\n"
-"                             Scrolling: the active column\n"
+"                             Scrolling: the active column; on wlmaker also\n"
+"                             full, expand, tabbed on|off|toggle\n"
+"  workspace next|previous|first|last|N|NAME|list\n"
+"                             wlmaker: go to a workspace; also\n"
+"                             move-window|move-column N|next|previous|new\n"
+"  overview [on|off|toggle]   wlmaker, Scrolling: all workspaces at a glance\n"
+"  events                     wlmaker: one JSON line per change (mode, "
+"output,\n"
+"                             workspace, layout, focus) until it quits\n"
 "  picker                     choose a zone with the keyboard\n"
 "  preview TREE               show a layout for a moment, e.g. \"H(2,1)\"\n"
 "  windows [-l|-d]            open windows (-l: monitor, zone and geometry;\n"
@@ -95,7 +103,14 @@ msgstr ""
 "                             Rolagem: foca uma coluna ou janela, rola a "
 "faixa\n"
 "  column next|previous|move-left|move-right|merge|split|width N%%|+|-\n"
-"                             Rolagem: a coluna ativa\n"
+"                             Rolagem: a coluna ativa; no wlmaker também\n"
+"                             full, expand, tabbed on|off|toggle\n"
+"  workspace next|previous|first|last|N|NOME|list\n"
+"                             wlmaker: vai para uma área de trabalho; também\n"
+"                             move-window|move-column N|next|previous|new\n"
+"  overview [on|off|toggle]   wlmaker, Rolagem: todas as áreas de uma vez\n"
+"  events                     wlmaker: uma linha JSON por mudança (mode,\n"
+"                             output, workspace, layout, focus) até ele sair\n"
 "  picker                     escolhe uma zona pelo teclado\n"
 "  preview ÁRVORE             mostra um layout por um instante, ex.: "
 "\"H(2,1)\"\n"
@@ -108,33 +123,33 @@ msgstr ""
 "\n"
 "Configuração: ~/.config/wmake-zones/wmake-zones.conf\n"
 
-#: src/x11/wzx-main.c:436 src/x11/wzx-main.c:455
-msgid "could not start the service"
-msgstr "não foi possível iniciar o serviço"
-
-#: src/x11/wzx-main.c:464
+#: src/x11/wzx-main.c:409 src/x11/wzx-main.c:499
 msgid "the service is not running"
 msgstr "o serviço não está em execução"
 
-#: src/x11/wzx-main.c:464
+#: src/x11/wzx-main.c:471 src/x11/wzx-main.c:490
+msgid "could not start the service"
+msgstr "não foi possível iniciar o serviço"
+
+#: src/x11/wzx-main.c:499
 msgid "no display"
 msgstr "sem display"
 
-#: src/x11/wzx-main.c:487
+#: src/x11/wzx-main.c:522
 msgid "Zones and Auto Tiling are off; Window Maker is back to normal."
 msgstr ""
 "Zonas e Mosaico automático desligados; o Window Maker voltou ao normal."
 
 #. no Wayland quem faz o trabalho é o wlmaker
-#: src/x11/wzx-main.c:536
+#: src/x11/wzx-main.c:571
 msgid "in a Wayland session the zones belong to wlmaker; use the commands."
 msgstr "na sessão Wayland as zonas são do wlmaker; use os comandos."
 
-#: src/x11/wzx-main.c:555
+#: src/x11/wzx-main.c:590
 msgid "no X server (DISPLAY)"
 msgstr "sem servidor X (DISPLAY)"
 
-#: src/x11/wzx-main.c:569
+#: src/x11/wzx-main.c:604
 msgid ""
 "could not create the control socket in $XDG_RUNTIME_DIR/wmake-zones (path "
 "too long or no permission)"
@@ -142,7 +157,7 @@ msgstr ""
 "não foi possível criar o socket de controle em $XDG_RUNTIME_DIR/wmake-zones "
 "(caminho longo demais ou sem permissão)"
 
-#: src/x11/wzx-main.c:583
+#: src/x11/wzx-main.c:618
 msgid "already running on this display"
 msgstr "já está em execução neste display"
 
@@ -280,17 +295,14 @@ msgstr "Editar zonas..."
 msgid "Turn on scrolling"
 msgstr "Ligar a Rolagem"
 
-#
 #: src/x11/wzx-dockapp.c:790
 msgid "Previous column"
 msgstr "Coluna anterior"
 
-#
 #: src/x11/wzx-dockapp.c:791
 msgid "Next column"
 msgstr "Próxima coluna"
 
-#
 #: src/x11/wzx-dockapp.c:792
 msgid "First column"
 msgstr "Primeira coluna"
@@ -299,27 +311,22 @@ msgstr "Primeira coluna"
 msgid "Last column"
 msgstr "Última coluna"
 
-#
 #: src/x11/wzx-dockapp.c:794
 msgid "Center column"
 msgstr "Centralizar a coluna"
 
-#
 #: src/x11/wzx-dockapp.c:795
 msgid "Wider column"
 msgstr "Coluna mais larga"
 
-#
 #: src/x11/wzx-dockapp.c:796
 msgid "Narrower column"
 msgstr "Coluna mais estreita"
 
-#
 #: src/x11/wzx-dockapp.c:797
 msgid "Join the column on the left"
 msgstr "Juntar à coluna da esquerda"
 
-#
 #: src/x11/wzx-dockapp.c:798
 msgid "Take the window out of the column"
 msgstr "Tirar a janela da coluna"
@@ -352,15 +359,15 @@ msgstr "Sobre o wmake-zones"
 msgid "Layouts"
 msgstr "Layouts"
 
-#: src/wayland/wzw-dockapp.c:421
+#: src/wayland/wzw-dockapp.c:422
 msgid "wlmaker did not answer (zones disabled at build time?)"
 msgstr "o wlmaker não respondeu (zonas desligadas na compilação?)"
 
-#: src/wayland/wzw-dockapp.c:653
+#: src/wayland/wzw-dockapp.c:654
 msgid "no Wayland compositor"
 msgstr "sem compositor Wayland"
 
-#: src/wayland/wzw-dockapp.c:660
+#: src/wayland/wzw-dockapp.c:661
 msgid "the compositor does not offer the wlmaker icon protocol"
 msgstr "o compositor não oferece o protocolo de ícones do wlmaker"
 
@@ -416,17 +423,14 @@ msgstr "Nada"
 msgid "Previous / next layout"
 msgstr "Layout anterior / seguinte"
 
-#
 #: src/prefs/wzp-main.c:302
 msgid "Mode:"
 msgstr "Modo:"
 
-#
 #: src/prefs/wzp-main.c:304
 msgid "Zones: snap windows while dragging them"
 msgstr "Zonas: encaixar as janelas ao arrastá-las"
 
-#
 #: src/prefs/wzp-main.c:305
 msgid "Tiling: arrange windows automatically"
 msgstr "Mosaico: organizar as janelas automaticamente"
@@ -726,7 +730,6 @@ msgstr "Numa coluna nova, ao lado da ativa"
 msgid "Below the active window, in its column"
 msgstr "Embaixo da janela ativa, na coluna dela"
 
-#
 #: src/prefs/wzp-main.c:544
 msgid "A new window opens:"
 msgstr "Uma janela nova abre:"
@@ -924,17 +927,14 @@ msgstr "Diminuir a área principal"
 msgid "Undo the last arrangement"
 msgstr "Desfazer a última organização"
 
-#
 #: src/prefs/wzp-main.c:749
 msgid "Redo the arrangement"
 msgstr "Refazer a organização"
 
-#
 #: src/prefs/wzp-main.c:750
 msgid "Switch to Zones"
 msgstr "Mudar para Zonas"
 
-#
 #: src/prefs/wzp-main.c:751
 msgid "Switch to Tiling"
 msgstr "Mudar para Mosaico"
@@ -955,7 +955,6 @@ msgstr "Rolagem: última coluna"
 msgid "Scrolling: center the column"
 msgstr "Rolagem: centralizar a coluna"
 
-#
 #: src/prefs/wzp-main.c:756
 msgid "Scrolling: join the column on the left"
 msgstr "Rolagem: juntar à coluna da esquerda"

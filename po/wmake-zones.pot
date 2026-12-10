@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wmake-zones\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 10:50-0300\n"
+"POT-Creation-Date: 2026-12-10 19:39-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -53,7 +53,15 @@ msgid ""
 "  scroll left|right|up|down|first|last|center|view-left|view-right\n"
 "                             Scrolling: focus a column or window, scroll\n"
 "  column next|previous|move-left|move-right|merge|split|width N%%|+|-\n"
-"                             Scrolling: the active column\n"
+"                             Scrolling: the active column; on wlmaker also\n"
+"                             full, expand, tabbed on|off|toggle\n"
+"  workspace next|previous|first|last|N|NAME|list\n"
+"                             wlmaker: go to a workspace; also\n"
+"                             move-window|move-column N|next|previous|new\n"
+"  overview [on|off|toggle]   wlmaker, Scrolling: all workspaces at a glance\n"
+"  events                     wlmaker: one JSON line per change (mode, "
+"output,\n"
+"                             workspace, layout, focus) until it quits\n"
 "  picker                     choose a zone with the keyboard\n"
 "  preview TREE               show a layout for a moment, e.g. \"H(2,1)\"\n"
 "  windows [-l|-d]            open windows (-l: monitor, zone and geometry;\n"
@@ -65,38 +73,38 @@ msgid ""
 "Configuration: ~/.config/wmake-zones/wmake-zones.conf\n"
 msgstr ""
 
-#: src/x11/wzx-main.c:436 src/x11/wzx-main.c:455
-msgid "could not start the service"
-msgstr ""
-
-#: src/x11/wzx-main.c:464
+#: src/x11/wzx-main.c:409 src/x11/wzx-main.c:499
 msgid "the service is not running"
 msgstr ""
 
-#: src/x11/wzx-main.c:464
+#: src/x11/wzx-main.c:471 src/x11/wzx-main.c:490
+msgid "could not start the service"
+msgstr ""
+
+#: src/x11/wzx-main.c:499
 msgid "no display"
 msgstr ""
 
-#: src/x11/wzx-main.c:487
+#: src/x11/wzx-main.c:522
 msgid "Zones and Auto Tiling are off; Window Maker is back to normal."
 msgstr ""
 
 #. no Wayland quem faz o trabalho é o wlmaker
-#: src/x11/wzx-main.c:536
+#: src/x11/wzx-main.c:571
 msgid "in a Wayland session the zones belong to wlmaker; use the commands."
 msgstr ""
 
-#: src/x11/wzx-main.c:555
+#: src/x11/wzx-main.c:590
 msgid "no X server (DISPLAY)"
 msgstr ""
 
-#: src/x11/wzx-main.c:569
+#: src/x11/wzx-main.c:604
 msgid ""
 "could not create the control socket in $XDG_RUNTIME_DIR/wmake-zones (path "
 "too long or no permission)"
 msgstr ""
 
-#: src/x11/wzx-main.c:583
+#: src/x11/wzx-main.c:618
 msgid "already running on this display"
 msgstr ""
 
@@ -297,15 +305,15 @@ msgstr ""
 msgid "Layouts"
 msgstr ""
 
-#: src/wayland/wzw-dockapp.c:421
+#: src/wayland/wzw-dockapp.c:422
 msgid "wlmaker did not answer (zones disabled at build time?)"
 msgstr ""
 
-#: src/wayland/wzw-dockapp.c:653
+#: src/wayland/wzw-dockapp.c:654
 msgid "no Wayland compositor"
 msgstr ""
 
-#: src/wayland/wzw-dockapp.c:660
+#: src/wayland/wzw-dockapp.c:661
 msgid "the compositor does not offer the wlmaker icon protocol"
 msgstr ""
 

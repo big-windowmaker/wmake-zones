@@ -1366,6 +1366,64 @@ def visao_fecha(l):
     igual("b de volta, flutuante", tela(512, 350), cor("b"))
 
 
+class Eventos:
+    """Uma assinatura de `events`: as linhas que chegam, como conjuntos."""
+
+    def __init__(self, l):
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(l.sock)
+        self.s.sendall(b"events\n")
+        self.resto = b""
+
+    def ouve(self, tempo=0.6):
+        """Os eventos que chegam até o socket ficar quieto por TEMPO."""
+        vistos = set()
+        self.s.settimeout(tempo)
+        while True:
+            try:
+                parte = self.s.recv(4096)
+            except TimeoutError:
+                return vistos
+            if not parte:
+                vistos.add("fechou")
+                return vistos
+            self.resto += parte
+            *linhas, self.resto = self.resto.split(b"\n")
+            vistos |= {json.loads(x)["event"] if x.startswith(b"{") else x.decode() for x in linhas}
+
+
+@caso("eventos: cada mudança uma vez, só o que mudou; parado, nada")
+def eventos(l):
+    quer_areas(l, "1:0*")
+    e = Eventos(l)
+    igual("sem nada", e.ouve(), set())
+    l.abre("a")
+    verdade("janela nova", {"layout", "focus"} <= e.ouve())
+    l.abre("b")
+    igual("outra coluna e o foco", e.ouve() - {"workspace"}, {"layout", "focus"})
+    l.cmd("column width 33%")
+    igual("largura", e.ouve(), {"layout"})
+    l.cmd("workspace next")
+    verdade("outra área", "workspace" in e.ouve())
+    l.cmd("workspace previous")
+    e.ouve()
+    l.cmd("mode zones")
+    verdade("modo", "mode" in e.ouve())
+    l.parado()
+    e.ouve()
+    igual("parado", e.ouve(1.5), set())
+    outras = [Eventos(l) for _ in range(3)]
+    quinta = Eventos(l)
+    l.cmd("mode scroll")
+    igual("todas ouvem", [x.ouve() >= {"mode"} for x in outras + [e]], [True] * 4)
+    igual("a quinta, recusada", quinta.ouve(), {"error=assinantes demais", "fechou"})
+    igual("comandos seguem", l.cmd("ping"), "pong")
+    for x in outras + [e]:
+        x.s.close()
+    l.cmd("ping")
+    igual("quem sai libera a vaga", Eventos(l).ouve(0.3), set())
+
+
 def falta():
     if not WLMAKER:
         return "sem wlmaker"
