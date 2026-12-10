@@ -16,6 +16,7 @@ import os
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -233,6 +234,64 @@ class Lab:
             raise Falha("o wlmaker caiu:\n" + texto[-3000:])
         if "ERROR: AddressSanitizer" in texto or "runtime error:" in texto:
             raise Falha("sanitizador:\n" + texto[-6000:])
+
+
+class Barra:
+    """Cliente mínimo do ext-workspace-v1, como uma barra externa."""
+
+    def __init__(self, l):
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(l.tmp + "/run/" + l.env["WAYLAND_DISPLAY"])
+        self.areas = {}
+        self.prontos = 0
+        self.grupo = self.gerente = None
+        self.pede(1, 1, struct.pack("=I", 2))  # wl_display.get_registry
+
+    def pede(self, objeto, pedido, dados=b""):
+        self.s.sendall(struct.pack("=II", objeto, (8 + len(dados)) << 16 | pedido) + dados)
+
+    def le(self, tempo=0.3):
+        """As áreas, na ordem: "1 2* 3", com um asterisco nas ativas."""
+        self.s.settimeout(tempo)
+        try:
+            while True:
+                objeto, t = struct.unpack("=II", self.s.recv(8, socket.MSG_WAITALL))
+                self.evento(objeto, t & 0xffff, self.s.recv((t >> 16) - 8, socket.MSG_WAITALL) if t >> 16 > 8 else b"")
+        except TimeoutError:
+            pass
+        return " ".join(a["nome"] + "*" * a["ativa"] for a in sorted(self.areas.values(), key=lambda a: a["ordem"]))
+
+    def evento(self, objeto, op, dados):
+        def texto(de=0):
+            return dados[de + 4:de + 3 + struct.unpack_from("=I", dados, de)[0]]
+        u32 = struct.unpack_from("=I", dados)[0] if len(dados) >= 4 else None
+        if objeto == 1 and op == 0:
+            raise Falha("erro do protocolo: " + repr(dados))
+        if objeto == 2 and op == 0 and texto(4) == b"ext_workspace_manager_v1":
+            self.gerente = 3
+            self.pede(2, 0, dados + struct.pack("=I", 3))
+        elif objeto == 3 and self.gerente:
+            if op == 0:
+                self.grupo = u32
+            elif op == 1:
+                self.areas[u32] = {"nome": "", "ordem": 0, "ativa": 0, "grupo": False}
+            elif op == 2:
+                self.prontos += 1
+        elif objeto == self.grupo and op == 3:
+            self.areas[u32]["grupo"] = True
+        elif objeto in self.areas:
+            if op == 1:
+                self.areas[objeto]["nome"] = texto().decode()
+            elif op == 2:
+                self.areas[objeto]["ordem"] = struct.unpack_from("=I", dados, 4)[0]
+            elif op == 3:
+                self.areas[objeto]["ativa"] = u32 & 1
+            elif op == 5:
+                del self.areas[objeto]
+
+    def ativa(self, nome):
+        self.pede(next(i for i, a in self.areas.items() if a["nome"] == nome), 1)
+        self.pede(self.gerente, 0)
 
 
 def cor(nome):
@@ -836,6 +895,28 @@ def area_liga(l):
     quer_areas(l, fixas)
     l.parado()
     igual("desligadas", (l.ordem(), l.larguras(), l.foco()), antes)
+
+
+@caso("barra externa (ext-workspace-v1): vê as áreas mudarem, e troca de área")
+def area_protocolo(l):
+    l.abre("a")
+    barra = Barra(l)
+    igual("no começo", barra.le(), "1* 2")
+    verdade("todas no grupo", all(a["grupo"] for a in barra.areas.values()))
+    barra.ativa("2")
+    igual("trocou", barra.le(), "1 2*")
+    igual("no wlmaker", l.area()["number"], 2)
+    l.abre("b")
+    igual("uma a mais", barra.le(), "1 2* 3")
+    l.cmd("workspace name Correio")
+    igual("com nome", barra.le(), "1 Correio* 3")
+    antes = barra.prontos
+    l.cmd("workspace 1")
+    igual("de volta", barra.le(), "1* Correio 3")
+    verdade(f"um aviso por troca, não {barra.prontos - antes}", barra.prontos - antes <= 2)
+    antes = barra.prontos
+    barra.le(0.5)
+    igual("parado, nenhum aviso", barra.prontos, antes)
 
 
 @caso("dois monitores: áreas independentes, foco e janelas entre eles", saidas=2)
