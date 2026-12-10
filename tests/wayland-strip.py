@@ -51,7 +51,7 @@ class Falha(Exception):
 class Lab:
     """Xvfb, wlmaker e um processo de janelas, num HOME temporário."""
 
-    def __init__(self, conf=CONF, saidas=1, modo="scroll"):
+    def __init__(self, conf=CONF, saidas=1, modo="scroll", gestos=False):
         self.tmp = tempfile.mkdtemp(prefix="wzs.", dir="/tmp")
         self.procs = []
         self.saidas = saidas
@@ -74,9 +74,10 @@ class Lab:
         self.log = open(self.tmp + "/wlmaker.log", "w+")
         with open(self.tmp + "/State.plist", "w") as f:
             f.write(ESTADO)
+        extra = self.liga_gestos() if gestos else {}
         self.wlmaker = self.roda([WLMAKER, "--log_to_stderr", "--state_file", self.tmp + "/State.plist"],
                                  env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
-                                          WLR_X11_OUTPUTS=str(saidas)), log=self.log)
+                                          WLR_X11_OUTPUTS=str(saidas), **extra), log=self.log)
         self.sock = self.espera(lambda: next(iter(glob.glob(self.tmp + "/run/wmake-zones/*.sock")), None), "socket")
         self.env["WAYLAND_DISPLAY"] = next(
             n for n in os.listdir(self.tmp + "/run") if n.startswith("wayland-") and n[8:].isdigit())
@@ -93,6 +94,28 @@ class Lab:
         p = subprocess.Popen(args, stderr=log, **kw)
         self.procs.append(p)
         return p
+
+    def liga_gestos(self):
+        """O emissor de gestos (tools/gestos.c): o aninhado não tem touchpad."""
+        so, fifo = self.tmp + "/gestos.so", self.tmp + "/gestos"
+        opcoes = subprocess.run(["pkg-config", "--cflags", "--libs", "wlroots-0.20", "wayland-server"],
+                                stdout=subprocess.PIPE, text=True, check=True).stdout.split()
+        subprocess.run(["cc", "-shared", "-fPIC", "-o", so, AQUI + "/tools/gestos.c", *opcoes], check=True)
+        os.mkfifo(fifo)
+        self.gestos = os.open(fifo, os.O_RDWR)
+        return {"LD_PRELOAD": so, "GESTOS": fifo}
+
+    def gesto(self, *linhas):
+        os.write(self.gestos, "".join(n + "\n" for n in linhas).encode())
+
+    def desliza(self, dx, dy, dedos=3, ms=20, repouso=200, solta=True):
+        """Os dedos andam (dx, dy) em 10 passos de ms cada, depois dos 16 px que escolhem a direção."""
+        inicio = (16 if dx > 0 else -16, 0) if abs(dx) > abs(dy) else (0, 16 if dy > 0 else -16)
+        self.gesto(f"begin {dedos}", "update %d %d 10" % inicio, *[f"update {dx / 10} {dy / 10} {ms}"] * 10)
+        if solta:
+            self.gesto(f"end 0 {repouso}")
+            time.sleep(0.1)
+            self.parado()
 
     def escreve_conf(self, texto):
         with open(self.conf, "w") as f:
@@ -1052,6 +1075,152 @@ def area_hotplug(l):
         igual("de volta", [l.ordem(0), l.ordem(1), areas(l, 0), areas(l, 1), l.foco()], antes)
 
 
+# Gestos: o conteúdo segue os dedos; para a esquerda vem a coluna seguinte.
+
+
+@caso("três dedos para o lado: a faixa segue os dedos, e para numa coluna", gestos=True)
+def gesto_faixa(l):
+    l.abre(*"abcdef")
+    l.cmd("scroll first")
+    l.parado()
+    l.desliza(-300, 0, solta=False)
+    l.espera(lambda: l.area()["view"] == 300, "a faixa seguir os dedos")
+    tela = l.imagem()
+    igual("b a 212 px da borda", (tela(205, 400), tela(219, 400)), (cor("a"), cor("b")))
+    igual("o foco espera", l.foco(), "a")
+    l.gesto("end 0 200")
+    l.espera(lambda: l.area()["view"] == 512, "parar em b")
+    l.parado()
+    igual("foco", l.foco(), "b")
+    l.desliza(100, 0)
+    igual("perto demais: volta", (l.area()["view"], l.foco()), (512, "b"))
+    l.desliza(9000, 0)
+    igual("não passa do começo", (l.area()["view"], l.foco()), (0, "b"))
+    l.desliza(-9000, 0)
+    igual("nem do fim", (l.area()["view"], l.foco()), (2048, "e"))
+
+
+@caso("três dedos, com inércia: um empurrão leva mais longe", gestos=True)
+def gesto_inercia(l):
+    l.abre(*"abcdefgh")
+    l.cmd("scroll first")
+    l.parado()
+    l.desliza(-400, 0, ms=8, repouso=8)
+    longe = l.area()["view"]
+    verdade(f"foi além dos dedos ({longe})", longe >= 1024)
+    l.escreve_conf(CONF + "[ScrollGestures]\nInertia=false\n")
+    l.cmd("reload")
+    l.cmd("scroll first")
+    l.parado()
+    l.desliza(-400, 0, ms=8, repouso=8)
+    igual("sem inércia", l.area()["view"], 512)
+
+
+@caso("gesto no meio da animação: parte de onde a faixa está", gestos=True,
+      conf=CONF + "[ScrollAnimations]\nProfile=fluid\n")
+def gesto_interrompe(l):
+    l.abre(*"abcdef")
+    l.parado()
+    l.cmd("scroll first")
+    time.sleep(0.05)
+    l.gesto("begin 3", "update 16 0 10", "update 1 0 10")
+    l.espera(lambda: 0 < l.area()["view"] < 2048, "a faixa no meio do caminho", 2)
+    meio = l.area()["view"]
+    time.sleep(0.3)
+    igual("parada sob os dedos", l.area()["view"], meio)
+    l.gesto("end 1 200")
+    l.parado()
+    igual("numa coluna", l.area()["view"] % 512, 0)
+    l.desliza(-100, 0, solta=False)
+    l.desliza(-100, 0)
+    igual("um gesto sem fim não prende a faixa", l.area()["view"] % 512, 0)
+
+
+@caso("três dedos para cima e para baixo: troca de área", gestos=True)
+def gesto_areas(l):
+    l.abre(*"ab")
+    l.cmd("workspace next")
+    l.abre("c")
+    l.cmd("workspace next")
+    quer_areas(l, "1:2 2:1 3:0*")
+    l.parado()
+    l.desliza(0, 240)
+    quer_areas(l, "1:2 2:1* 3:0")
+    igual("foco", l.espera(l.foco, "foco"), "c")
+    l.desliza(0, 100)
+    quer_areas(l, "1:2 2:1* 3:0")
+    l.desliza(0, 60, ms=5, repouso=5)
+    quer_areas(l, "1:2* 2:1 3:0")
+    l.desliza(0, -600)
+    quer_areas(l, "1:2 2:1 3:0*")
+    l.desliza(0, 150, solta=False)
+    time.sleep(0.2)
+    tela = l.imagem()
+    igual("a área de cima entra pela metade", tela(200, 300), cor("c"))
+    l.gesto("end 0 200")
+    l.parado()
+
+
+@caso("três dedos com áreas fixas: troca de área ao soltar", gestos=True, conf=FIXAS)
+def gesto_fixas(l):
+    l.parado()
+    l.desliza(0, -240)
+    igual("área 2", l.area()["number"], 2)
+    l.desliza(0, 240)
+    igual("área 1", l.area()["number"], 1)
+
+
+@caso("gestos: sentido, sensibilidade, dedos, desligados e outro modo", gestos=True,
+      conf=CONF + "[ScrollGestures]\nNatural=false\nSensitivity=2\nFingers=4\nOverviewFingers=5\n")
+def gesto_config(l):
+    l.abre(*"abcdef")
+    l.cmd("scroll first")
+    l.parado()
+    l.desliza(512, 0)
+    igual("três dedos são do programa", l.area()["view"], 0)
+    l.desliza(256, 0, dedos=4)
+    igual("quatro, ao contrário e em dobro", l.area()["view"], 512)
+    l.escreve_conf(CONF + "[ScrollGestures]\nEnabled=false\n")
+    l.cmd("reload")
+    l.desliza(-512, 0)
+    igual("desligados", l.area()["view"], 512)
+    l.escreve_conf(CONF)
+    l.cmd("mode zones")
+    l.parado()
+    antes = l.cmd("status --json")
+    l.desliza(-512, 0)
+    igual("fora da Rolagem", l.cmd("status --json"), antes)
+
+
+@caso("gestos que não são da Rolagem chegam ao programa", gestos=True)
+def gesto_programa(l):
+    l.abre("a")
+    l.aponta(200, 300)
+    for dedos, titulo in ((5, "a:5"), (3, "a")):
+        l.desliza(-100, 0, dedos=dedos, solta=False)
+        time.sleep(0.3)
+        igual(f"{dedos} dedos", l.area()["columns"][0]["windows"][0]["title"], titulo)
+        l.gesto("end 0 200")
+        l.espera(lambda: l.acha("a"), "o fim do gesto")
+
+
+@caso("Ctrl+Alt e botão do meio: arrasta a faixa e as áreas")
+def arrasta_faixa(l):
+    l.abre(*"abcdef")
+    l.cmd("scroll first")
+    l.parado()
+    l.xdotool("mousemove", 900, 300, "keydown", "ctrl", "keydown", "alt", "mousedown", 2,
+              "mousemove", 884, 300, "sleep", "0.05", "mousemove", 584, 300)
+    l.espera(lambda: l.area()["view"] == 300, "a faixa seguir o ponteiro")
+    l.xdotool("sleep", "0.3", "mouseup", 2, "keyup", "alt", "keyup", "ctrl")
+    l.parado()
+    igual("parou em b", (l.area()["view"], l.foco()), (512, "b"))
+    l.xdotool("mousemove", 500, 600, "keydown", "ctrl", "keydown", "alt", "mousedown", 2,
+              "mousemove", 500, 584, "sleep", "0.05", "mousemove", 500, 84, "sleep", "0.3", "mouseup", 2,
+              "keyup", "alt", "keyup", "ctrl")
+    quer_areas(l, "1:6 2:0*")
+
+
 def falta():
     if not WLMAKER:
         return "sem wlmaker"
@@ -1073,10 +1242,15 @@ def main():
     if f := falta():
         print("1..0 # SKIP " + f)
         return 0
+    sem_gestos = subprocess.run(["sh", "-c", "command -v cc && pkg-config --exists wlroots-0.20 wayland-server"],
+                                stdout=subprocess.DEVNULL).returncode
     casos = [c for c in CASOS if not sys.argv[1:] or c[0] in sys.argv[1:]]
     print("TAP version 13\n1..%d" % len(casos), flush=True)
     falhas = 0
     for n, (nome, titulo, args, f) in enumerate(casos, 1):
+        if args.get("gestos") and sem_gestos:
+            print(f"ok {n} - {nome} # SKIP sem cc ou os cabeçalhos do wlroots", flush=True)
+            continue
         erro = None
         lab = None
         try:

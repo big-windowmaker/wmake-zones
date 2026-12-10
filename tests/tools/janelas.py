@@ -7,7 +7,9 @@
 #   title NOME TÍTULO               outro título
 #   close|maximize|unmaximize|fullscreen|unfullscreen|minimize NOME
 #
-# O botão direito abre um menu de 200 px. Para cada comando, "ok" na saída. O app_id é "wmake-zones-teste".
+# O botão direito abre um menu de 200 px. Um deslize no touchpad que chega à
+# janela muda o título para NOME:DEDOS no começo e tira o número no fim. Para
+# cada comando, "ok" na saída. O app_id é "wmake-zones-teste".
 import sys
 import zlib
 import gi
@@ -39,9 +41,21 @@ def nova(nome, tamanho="300x200", minimo=None):
     menu.attach_to_widget(w)
     menu.show_all()
     w.connect("button-press-event", lambda _, e: e.button == 3 and menu.popup_at_pointer(e))
+    w.add_events(Gdk.EventMask.TOUCHPAD_GESTURE_MASK)
+    w.connect("event", deslize, nome)
     w.connect("destroy", lambda _: janelas.pop(nome, None))
     janelas[nome] = w
     return w
+
+
+def deslize(w, e, nome):
+    if e.type == Gdk.EventType.TOUCHPAD_SWIPE:
+        fase = e.touchpad_swipe.phase
+        if fase == Gdk.TouchpadGesturePhase.BEGIN:
+            w.set_title(f"{nome}:{e.touchpad_swipe.n_fingers}")
+        elif fase in (Gdk.TouchpadGesturePhase.END, Gdk.TouchpadGesturePhase.CANCEL):
+            w.set_title(nome)
+    return False
 
 
 def comando(linha):
