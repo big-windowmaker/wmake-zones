@@ -36,7 +36,7 @@ completo fica em `/usr/share/doc/wmake-zones/wmake-zones.conf.example`.
 | | `Gap`, `OuterGap` | 6, 6 | |
 | | `SmartGaps` | true | |
 | Scroll | `Width` | 50 | largura de uma coluna nova, % da área útil |
-| | `Widths` | 25, 33, 50, 66, 75, 100 | larguras do ciclo (Grow/Shrink, `column width +/-`), crescentes, até oito |
+| | `Widths` | 25, 33, 50, 67, 75, 100 | larguras do ciclo (Grow/Shrink, `column width +/-`), crescentes, até oito |
 | | `Insert` | column | janela nova: `column` (coluna nova à direita da ativa) ou `stack` (embaixo, na coluna ativa) |
 | | `Align` | left | colunas que não enchem a tela: `left` ou `center` |
 | | `Gap`, `OuterGap` | 6, 6 | |

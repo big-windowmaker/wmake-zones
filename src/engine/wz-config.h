@@ -91,6 +91,24 @@ typedef struct {
     int algo;        /* -1 = herda */
 } wz_scope;
 
+/* Rolagem no wlmaker, que recorta, anima e recebe gestos: no X11 nada disto
+ * tem efeito. */
+typedef struct {
+    int dynamic;          /* [DynamicWorkspaces]: uma área vazia no fim, por monitor */
+    int edge_scroll;      /* rola ao arrastar uma janela até a borda */
+    int gestures;         /* [ScrollGestures] */
+    int fingers;          /* rola e troca de área de trabalho */
+    int overview_fingers;
+    int natural;          /* o conteúdo segue os dedos */
+    int inertia;
+    double sensitivity;
+    int distance;         /* px dos dedos até a área de trabalho vizinha */
+    int duration_ms;      /* [ScrollAnimations]: 0 = sem animação */
+    int overview;         /* [ScrollOverview] */
+    int hot_corner;       /* canto superior esquerdo abre a visão geral */
+    int zoom_pct;
+} wz_scroll_live;
+
 typedef struct {
     /* Geral */
     int zones;
@@ -124,6 +142,8 @@ typedef struct {
     wz_tile_params tile;
     /* Rolagem */
     wz_scroll_params scroll_p;
+    wz_scroll_live live;
+    char *problem;        /* primeira chave inválida das seções da Rolagem; NULL = nenhuma */
     /* Aparência */
     char *theme;          /* auto, light, dark */
     unsigned highlight;   /* 0xRRGGBB ou WZ_COLOR_AUTO (cor do tema) */

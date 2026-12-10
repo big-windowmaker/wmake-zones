@@ -9,8 +9,10 @@
 #include "wz-layout.h"
 #include "wz-scroll.h"
 #include "wz-tile.h"
+#include "wz-view.h"
 
 #include <locale.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -924,9 +926,189 @@ test_scroll(void)
     wz_config_free(&c);
 }
 
+/* Mínimos para os testes: a janela 900 pede 700x400. */
+static void
+view_min(void *ud, long id, int *w, int *h)
+{
+    *w = id == 900 ? 700 : 0;
+    *h = id == 900 ? 400 : 0;
+}
+
+static void
+test_view(void)
+{
+    wz_config cfg;
+    wz_config_defaults(&cfg);
+    wz_scroll_params p = cfg.scroll_p;
+    p.gap_in = p.gap_out = 10;
+    wz_view_ctx c = { &p, { 100, 0, 1020, 620 }, view_min, NULL }; /* útil: 1000x600 */
+    int w50 = wz_scroll_default_width(&p, c.area.w); /* 495 */
+    wz_scroll s;
+    wz_scroll_init(&s);
+    CHECK(wz_view_total(&s, &c) == 0 && wz_view_fit(&s, &c, 50, -1) == 0, "faixa vazia");
+
+    double v = 0;
+    for (long i = 1; i <= 10; i++) {
+        int prev = s.active;
+        wz_scroll_insert(&s, i, w50, WZ_SCROLL_INSERT_COLUMN);
+        v = wz_view_fit(&s, &c, v, prev);
+    }
+    CHECK(wz_view_total(&s, &c) == 10 * w50 + 90, "dez janelas: a faixa cresce");
+    for (int i = 0; i < s.ncol; i++)
+        CHECK(s.col[i].width == w50, "a largura da coluna %d não muda", i);
+    CHECK(v == wz_view_total(&s, &c) - 1000, "a última inteira, encostada à direita");
+    int l, r;
+    wz_view_hidden(&s, &c, v, &l, &r);
+    CHECK(l == 8 && r == 0, "oito fora da tela à esquerda (%d, %d)", l, r);
+
+    /* Meia coluna à mostra dos dois lados. */
+    wz_view_item it[64];
+    int n = wz_view_place(&s, &c, w50 / 2, it, 64);
+    CHECK(n == 10 && it[0].visible && it[1].visible && it[2].visible && !it[3].visible,
+          "colunas parciais aparecem, as de fora não");
+    CHECK(it[0].r.x < c.area.x && it[2].r.x + it[2].r.w > c.area.x + c.area.w, "posições contínuas");
+    /* O vizinho inteiro não mexe a visualização; o de fora mexe o mínimo. */
+    wz_scroll_activate(&s, 9);
+    CHECK(wz_view_fit(&s, &c, v, 9) == v, "foco numa coluna inteira não rola");
+    wz_scroll_activate(&s, 8);
+    CHECK(wz_view_fit(&s, &c, v, 8) == wz_view_col_x(&s, &c, 7), "rola só até a coluna aparecer");
+
+    /* Centralização. */
+    p.centering = WZ_CENTER_ALWAYS;
+    double m = wz_view_fit(&s, &c, 0, -1);
+    CHECK(fabs(m - (wz_view_col_x(&s, &c, 7) + (w50 - 1000) / 2)) < 1, "sempre no meio");
+    p.centering = WZ_CENTER_OVERFLOW;
+    CHECK(wz_view_fit(&s, &c, v, 8) == wz_view_col_x(&s, &c, 7), "cabe com a de antes: não centraliza");
+    s.col[8].width = 800;
+    CHECK(wz_view_fit(&s, &c, wz_view_col_x(&s, &c, 8), 8) == wz_view_centered(&s, &c), "não cabe: centraliza");
+    s.col[8].width = w50;
+    p.centering = WZ_CENTER_NEVER;
+
+    /* Fim de gesto: alinha, e o foco vai para a inteira mais perto. */
+    int col;
+    wz_scroll_activate(&s, 1);
+    double sn = wz_view_snap(&s, &c, 1300, &col);
+    CHECK(sn == wz_view_col_x(&s, &c, 3) || sn == wz_view_col_x(&s, &c, 4) + w50 - 1000, "para alinhado (%g)", sn);
+    CHECK(col > 0 && wz_view_col_x(&s, &c, col) >= sn - 1 &&
+              wz_view_col_x(&s, &c, col) + w50 <= sn + 1001, "o foco fica numa coluna inteira (%d)", col);
+    CHECK(wz_view_snap(&s, &c, -400, &col) == 0 && col == 0, "além do começo: volta ao começo");
+
+    /* Mínimo da janela: vale para desenhar, a largura pedida fica. */
+    wz_scroll_clear(&s);
+    wz_scroll_insert(&s, 900, w50, WZ_SCROLL_INSERT_COLUMN);
+    CHECK(wz_view_col_w(&s, &c, 0) == 700 && s.col[0].width == w50, "largura mínima");
+    for (long i = 1; i <= 3; i++)
+        wz_scroll_insert(&s, i, 0, WZ_SCROLL_INSERT_STACK);
+    n = wz_view_place(&s, &c, 0, it, 64);
+    int sum = 0;
+    for (int i = 0; i < n; i++)
+        sum += it[i].r.h;
+    CHECK(n == 4 && it[0].r.h == 400 && sum == 600 - 30, "altura mínima, o resto dividido (%d)", sum);
+    wz_scroll_activate(&s, 2);
+    wz_scroll_equal_heights(&s);
+    s.col[0].id[0] = 901;
+    CHECK(wz_view_set_height(&s, &c, 285), "altura em px");
+    n = wz_view_place(&s, &c, 0, it, 64);
+    CHECK(abs(it[2].r.h - 285) <= 1 && abs(it[0].r.h - 95) <= 1, "285 para a ativa (%d, %d)", it[2].r.h, it[0].r.h);
+
+    /* Abas: o retângulo é o mesmo, só a ativa aparece; desfeitas, as
+     * alturas voltam. */
+    s.col[0].tabbed = 1;
+    n = wz_view_place(&s, &c, 0, it, 64);
+    CHECK(n == 4 && !it[0].visible && it[2].visible && it[2].r.h == 600 && it[0].r.y == it[2].r.y, "abas");
+    char *txt = wz_scroll_serialize(&s);
+    wz_scroll t;
+    wz_scroll_init(&t);
+    CHECK(wz_scroll_parse(&t, txt) == 0 && t.col[0].tabbed && t.col[0].active == 2, "abas na forma textual: %s", txt);
+    wz_scroll_free(&t);
+    free(txt);
+    s.col[0].tabbed = 0;
+    n = wz_view_place(&s, &c, 0, it, 64);
+    CHECK(abs(it[2].r.h - 285) <= 1, "as alturas voltam");
+
+    /* Expandir, coluna cheia, colunas inteiras de lugar, put e send. */
+    wz_scroll_clear(&s);
+    wz_scroll_insert(&s, 1, 300, WZ_SCROLL_INSERT_COLUMN);
+    wz_scroll_insert(&s, 2, 300, WZ_SCROLL_INSERT_COLUMN);
+    CHECK(wz_view_expand(&s, &c, 0) && s.col[1].width == 690 && s.col[0].width == 300, "expande no espaço livre");
+    wz_scroll_toggle_full(&s, &p, c.area.w);
+    CHECK(s.col[1].width == 1000, "coluna cheia");
+    wz_scroll_toggle_full(&s, &p, c.area.w);
+    CHECK(s.col[1].width == 690, "e de volta");
+    wz_scroll_insert(&s, 3, 300, WZ_SCROLL_INSERT_COLUMN);
+    CHECK(wz_scroll_put(&s, 3, 0, 0) && s.ncol == 2 && s.col[0].n == 2 && s.col[0].id[0] == 3, "põe na coluna, em cima");
+    CHECK(wz_scroll_put(&s, 3, 0, 2) && s.col[0].id[1] == 3, "muda de linha");
+    CHECK(wz_scroll_move_column(&s, 1) && s.col[1].n == 2 && s.active == 1, "a coluna inteira muda de lugar");
+    wz_scroll d;
+    wz_scroll_init(&d);
+    CHECK(wz_scroll_send_column(&d, -1, &s, 1) && d.ncol == 1 && d.col[0].n == 2 && s.ncol == 1 && s.active == 0,
+          "a coluna vai para outra faixa");
+    CHECK(wz_scroll_send_column(&d, 0, &s, 0) && s.ncol == 0 && s.active == -1 && d.active == 0, "a última também");
+    /* Solta entre colunas, e dentro de uma. */
+    int row;
+    CHECK(wz_view_drop(&d, &c, 0, c.area.x + 5, 300, 0, &col, &row) == 0 && col == 0, "antes da primeira");
+    int mid = c.area.x + 10 + wz_view_col_x(&d, &c, 1) + 150;
+    CHECK(wz_view_drop(&d, &c, 0, mid, 590, 0, &col, &row) == 1 && col == 1 && row == 2, "embaixo, na segunda");
+    wz_scroll_free(&d);
+
+    /* Aleatório: invariantes da visualização. */
+    for (int k = 0; k < 3000; k++) {
+        if (k % 100 == 0)
+            wz_scroll_clear(&s);
+        int prev = s.active;
+        switch (rnd(8)) {
+        case 0: case 1: case 2:
+            wz_scroll_insert(&s, 1000 + k, 64 + (int)rnd(1500), rnd(4) ? WZ_SCROLL_INSERT_COLUMN : WZ_SCROLL_INSERT_STACK);
+            break;
+        case 3: wz_scroll_remove(&s, wz_scroll_active_id(&s)); break;
+        case 4: wz_scroll_focus(&s, (int)rnd(4)); break;
+        case 5: wz_scroll_consume(&s, (int)rnd(2)); break;
+        case 6: if (s.active >= 0) s.col[s.active].tabbed ^= 1; break;
+        case 7: wz_scroll_move_column(&s, (int)rnd(8)); break;
+        }
+        p.centering = rnd(3);
+        v = wz_view_fit(&s, &c, v, prev);
+        n = wz_view_place(&s, &c, v, it, 64);
+        int okv = 1, shown = 0;
+        for (int i = 0; i < n; i++) {
+            okv &= it[i].r.w > 0 && it[i].r.h > 0;
+            if (it[i].id == wz_scroll_active_id(&s))
+                shown = it[i].visible && (it[i].r.w > 1000 || (it[i].r.x >= 109 && it[i].r.x + it[i].r.w <= 1111));
+        }
+        CHECK(okv && (n == 0 || shown), "passo %d: a ativa inteira na tela (v=%g, ncol=%d)", k, v, s.ncol);
+        sn = wz_view_snap(&s, &c, (double)rnd(5000) - 500, &col);
+        CHECK(s.ncol == 0 || (col >= 0 && col < s.ncol), "passo %d: coluna do gesto", k);
+    }
+    wz_scroll_free(&s);
+    wz_config_free(&cfg);
+
+    /* Seções da Rolagem: válida, e um valor inválido denunciado. */
+    char path[] = "/tmp/wz-live-XXXXXX";
+    int fd = mkstemp(path);
+    FILE *f = fdopen(fd, "w");
+    fputs("[Scroll]\nCenterFocused = on-overflow\n[DynamicWorkspaces]\nEnabled = false\n"
+          "[ScrollGestures]\nFingers = 4\nSensitivity = 1.5\n[ScrollAnimations]\nProfile = fluid\n"
+          "[ScrollOverview]\nZoom = 40\n", f);
+    fclose(f);
+    wz_config_defaults(&cfg);
+    wz_config_load(&cfg, path);
+    CHECK(!cfg.problem && cfg.scroll_p.centering == WZ_CENTER_OVERFLOW && !cfg.live.dynamic && cfg.live.fingers == 4 &&
+              cfg.live.sensitivity == 1.5 && cfg.live.duration_ms == 260 && cfg.live.zoom_pct == 40, "seções da Rolagem");
+    wz_config_free(&cfg);
+    f = fopen(path, "w");
+    fputs("[ScrollGestures]\nFingers = muitos\n", f);
+    fclose(f);
+    wz_config_defaults(&cfg);
+    wz_config_load(&cfg, path);
+    CHECK(cfg.problem && strstr(cfg.problem, "Fingers = muitos") && cfg.live.fingers == 3, "valor inválido: %s", cfg.problem);
+    wz_config_free(&cfg);
+    unlink(path);
+}
+
 int
 main(void)
 {
+    test_view();
     test_focus();
     test_history();
     test_modes();

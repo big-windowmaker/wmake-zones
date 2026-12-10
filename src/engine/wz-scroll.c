@@ -417,6 +417,94 @@ wz_scroll_set_width(wz_scroll *s, int width)
     if (s->active < 0)
         return;
     s->col[s->active].width = width > MIN_COL_W ? width : MIN_COL_W;
+    s->col[s->active].restore = 0;
+}
+
+int
+wz_scroll_put(wz_scroll *s, long id, int col, int row)
+{
+    if (col < 0 || col >= s->ncol)
+        return 0;
+    int r, c = wz_scroll_find(s, id, &r);
+    if (c == col) {
+        /* Na mesma coluna: só muda de linha. */
+        wz_scroll_col *k = &s->col[c];
+        if (row > r)
+            row--;
+        if (row < 0 || row >= k->n)
+            row = k->n - 1;
+        double w = k->weight[r];
+        int step = row > r ? 1 : -1;
+        for (int i = r; i != row; i += step) {
+            k->id[i] = k->id[i + step];
+            k->weight[i] = k->weight[i + step];
+        }
+        k->id[row] = id;
+        k->weight[row] = w;
+        k->active = row;
+        s->active = c;
+        return row != r;
+    }
+    if (s->col[col].n >= WZ_SCROLL_MAX_ROWS)
+        return 0;
+    if (c >= 0) {
+        int gone = s->col[c].n == 1;
+        wz_scroll_remove(s, id);
+        if (gone && c < col)
+            col--;
+    }
+    wz_scroll_col *k = &s->col[col];
+    if (row < 0 || row > k->n)
+        row = k->n;
+    memmove(&k->id[row + 1], &k->id[row], sizeof k->id[0] * (size_t)(k->n - row));
+    memmove(&k->weight[row + 1], &k->weight[row], sizeof k->weight[0] * (size_t)(k->n - row));
+    k->id[row] = id;
+    k->weight[row] = 1.0;
+    k->n++;
+    k->active = row;
+    s->active = col;
+    return 1;
+}
+
+int
+wz_scroll_move_column(wz_scroll *s, int at)
+{
+    if (s->active < 0 || at < 0 || at >= s->ncol || at == s->active)
+        return 0;
+    wz_scroll_col tmp = s->col[s->active];
+    int step = at > s->active ? 1 : -1;
+    for (int i = s->active; i != at; i += step)
+        s->col[i] = s->col[i + step];
+    s->col[at] = tmp;
+    s->active = at;
+    return 1;
+}
+
+int
+wz_scroll_send_column(wz_scroll *dst, int at, wz_scroll *src, int col)
+{
+    if (dst == src || col < 0 || col >= src->ncol)
+        return 0;
+    if (at < 0 || at > dst->ncol)
+        at = dst->ncol;
+    wz_scroll_col *k = col_insert(dst, at);
+    if (!k)
+        return 0;
+    *k = src->col[col];
+    dst->active = at;
+    col_delete(src, col);
+    if (src->active > col || src->active >= src->ncol)
+        src->active--;
+    return 1;
+}
+
+void
+wz_scroll_equal_heights(wz_scroll *s)
+{
+    if (s->active < 0)
+        return;
+    for (int r = 0; r < s->col[s->active].n; r++)
+        s->col[s->active].weight[r] = 1.0;
 }
 
 /* Largura em px de pct% da área útil, de modo que colunas que somam 100%
@@ -435,6 +523,22 @@ int
 wz_scroll_default_width(const wz_scroll_params *p, int area_w)
 {
     return pct_width(p, area_w, p->width_pct > 0 ? p->width_pct : 50);
+}
+
+void
+wz_scroll_toggle_full(wz_scroll *s, const wz_scroll_params *p, int area_w)
+{
+    if (s->active < 0)
+        return;
+    wz_scroll_col *c = &s->col[s->active];
+    int full = pct_width(p, area_w, 100);
+    if (c->width < full) {
+        c->restore = c->width;
+        c->width = full;
+    } else {
+        c->width = c->restore > 0 ? c->restore : wz_scroll_default_width(p, area_w);
+        c->restore = 0;
+    }
 }
 
 void
@@ -457,6 +561,7 @@ wz_scroll_cycle_width(wz_scroll *s, const wz_scroll_params *p, int area_w, int s
             pick = p->nwidths - 1;
     }
     s->col[s->active].width = pct_width(p, area_w, p->widths[pick]);
+    s->col[s->active].restore = 0;
 }
 
 void
@@ -622,7 +727,8 @@ wz_scroll_serialize(const wz_scroll *s)
         return NULL;
     len += (size_t)snprintf(buf + len, cap - len, "a%d f%d", s->active, s->first);
     for (int c = 0; c < s->ncol; c++) {
-        len += (size_t)snprintf(buf + len, cap - len, " | %d:a%d:", s->col[c].width, s->col[c].active);
+        len += (size_t)snprintf(buf + len, cap - len, " | %d:a%d%s:", s->col[c].width, s->col[c].active,
+                                s->col[c].tabbed ? "t" : "");
         for (int r = 0; r < s->col[c].n; r++) {
             char w[24];
             wz_fmt_double(w, sizeof w, s->col[c].weight[r]);
@@ -650,13 +756,19 @@ wz_scroll_parse(wz_scroll *s, const char *text)
             goto bad;
         p = end + 2;
         long act = strtol(p, &end, 10);
-        if (end == p || *end != ':')
+        if (end == p)
+            goto bad;
+        int tabbed = *end == 't';
+        if (tabbed)
+            end++;
+        if (*end != ':')
             goto bad;
         p = end + 1;
         wz_scroll_col *c = col_insert(s, s->ncol);
         if (!c)
             goto bad;
         c->width = width > MIN_COL_W ? (int)width : MIN_COL_W;
+        c->tabbed = tabbed;
         while (*p == ' ')
             p++;
         while (*p && *p != '|' && *p != ' ') {

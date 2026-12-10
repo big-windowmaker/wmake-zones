@@ -30,6 +30,8 @@ typedef struct {
     int n;
     int active;   /* linha ativa */
     int width;    /* px, com a decoração */
+    int restore;  /* largura antes de a coluna ocupar a área toda; 0 = não */
+    int tabbed;   /* as janelas são abas: só a ativa aparece */
 } wz_scroll_col;
 
 typedef struct {
@@ -41,6 +43,8 @@ typedef struct {
 
 typedef enum { WZ_SCROLL_INSERT_COLUMN = 0, WZ_SCROLL_INSERT_STACK } wz_scroll_insert_mode;
 typedef enum { WZ_SCROLL_ALIGN_LEFT = 0, WZ_SCROLL_ALIGN_CENTER } wz_scroll_align;
+/* Quando a coluna ativa vai para o meio (só na visualização contínua). */
+typedef enum { WZ_CENTER_NEVER = 0, WZ_CENTER_OVERFLOW, WZ_CENTER_ALWAYS } wz_scroll_centering;
 
 typedef struct {
     int width_pct;              /* largura de uma coluna nova, % da área */
@@ -49,6 +53,7 @@ typedef struct {
     int gap_in, gap_out;
     wz_scroll_insert_mode insert;
     wz_scroll_align align;
+    wz_scroll_centering centering;
 } wz_scroll_params;
 
 void wz_scroll_init(wz_scroll *s);
@@ -89,6 +94,13 @@ int wz_scroll_move(wz_scroll *s, int dir, int width);
  * coluna, a coluna inteira muda de lugar; com outras, sai para uma coluna
  * nova ali, com a mesma largura. A janela fica ativa. 1 se mudou. */
 int wz_scroll_move_to(wz_scroll *s, long id, int at);
+/* Põe a janela id (nova na faixa, ou de outra coluna) na coluna col, na
+ * linha row. 1 se mudou. */
+int wz_scroll_put(wz_scroll *s, long id, int col, int row);
+/* Leva a coluna ativa inteira para a posição at (0..ncol-1). */
+int wz_scroll_move_column(wz_scroll *s, int at);
+/* Passa a coluna col de src para a posição at de dst, onde fica ativa. */
+int wz_scroll_send_column(wz_scroll *dst, int at, wz_scroll *src, int col);
 /* A janela ativa entra na coluna vizinha (dir LEFT/RIGHT), embaixo. */
 int wz_scroll_consume(wz_scroll *s, int dir);
 /* A janela ativa sai da coluna para uma coluna nova à direita. */
@@ -97,6 +109,10 @@ int wz_scroll_expel(wz_scroll *s, int width);
 void wz_scroll_set_width(wz_scroll *s, int width);
 /* Próxima (step > 0) ou anterior largura do ciclo, em % de area_w. */
 void wz_scroll_cycle_width(wz_scroll *s, const wz_scroll_params *p, int area_w, int step);
+/* A coluna ativa ocupa a área toda, ou volta à largura de antes. */
+void wz_scroll_toggle_full(wz_scroll *s, const wz_scroll_params *p, int area_w);
+/* Todas as janelas da coluna ativa com a mesma altura. */
+void wz_scroll_equal_heights(wz_scroll *s);
 /* Rola a visualização sem mudar o foco: step colunas. */
 void wz_scroll_view(wz_scroll *s, int step);
 /* Visualização com a coluna ativa no meio (o que couber dos dois lados). */
@@ -116,7 +132,8 @@ int wz_scroll_default_width(const wz_scroll_params *p, int area_w);
 /* Forma textual (memória entre sessões e "status"):
  *   "a1 f0 | 960:a0:7*1 | 640:a1:5*1,9*0.5"
  * a = coluna ativa, f = primeira mostrada; cada coluna: largura, linha
- * ativa e janelas id*peso. Ids são do backend (só valem na sessão). */
+ * ativa ("t" depois dela: em abas) e janelas id*peso. Ids são do backend
+ * (só valem na sessão). */
 char *wz_scroll_serialize(const wz_scroll *s);
 int wz_scroll_parse(wz_scroll *s, const char *text);
 
