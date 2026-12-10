@@ -6,12 +6,16 @@
 #   dialog NOME PAI                 diálogo modal de PAI
 #   title NOME TÍTULO               outro título
 #   paint NOME OUTRO                fundo na cor de OUTRO
+#   slow NOME MS                    cada configure de NOME segura o processo
+#                                   por MS ms antes de responder
+#   configures NOME                 "ok N": quantos configures NOME recebeu
 #   close|maximize|unmaximize|fullscreen|unfullscreen|minimize NOME
 #
 # O botão direito abre um menu de 200 px. Um deslize no touchpad que chega à
 # janela muda o título para NOME:DEDOS no começo e tira o número no fim. Para
 # cada comando, "ok" na saída. O app_id é "wmake-zones-teste".
 import sys
+import time
 import zlib
 import gi
 gi.require_version('Gdk', '3.0')
@@ -45,13 +49,22 @@ def nova(nome, tamanho="300x200", minimo=None):
     w.add_events(Gdk.EventMask.TOUCHPAD_GESTURE_MASK)
     w.connect("event", deslize, nome)
     w.connect("destroy", lambda _: janelas.pop(nome, None))
+    w.connect("configure-event", configurada)
     w.css = css
+    w.lenta = 0
+    w.configures = 0
     janelas[nome] = w
     return w
 
 
 def pinta(css, nome):
     css.load_from_data(b"box { background: rgb(%d,%d,%d); }" % tuple(cor(nome)))
+
+
+def configurada(w, e):
+    w.configures += 1
+    time.sleep(w.lenta / 1000)
+    return False
 
 
 def deslize(w, e, nome):
@@ -82,6 +95,10 @@ def comando(linha):
         janelas[args[0]].set_title(" ".join(args[1:]))
     elif op == "paint":
         pinta(janelas[args[0]].css, args[1])
+    elif op == "slow":
+        janelas[args[0]].lenta = int(args[1])
+    elif op == "configures":
+        return f" {janelas[args[0]].configures}"
     elif op == "close":
         janelas[args[0]].destroy()
     elif op == "minimize":
@@ -95,9 +112,9 @@ def entrada(canal, _):
     if not linha:
         Gtk.main_quit()
         return False
-    comando(linha)
+    resposta = comando(linha) or ""
     Gdk.Display.get_default().flush()
-    print("ok", flush=True)
+    print("ok" + resposta, flush=True)
     return True
 
 

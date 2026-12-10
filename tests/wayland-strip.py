@@ -25,6 +25,8 @@ import zlib
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 WLMAKER = os.environ.get("WLMAKER") or shutil.which("wlmaker")
+# O cliente só existe com o X11 (o meson passa o do build).
+CLIENTE = os.environ.get("WMAKE_ZONES") or shutil.which("wmake-zones")
 CONF = """[General]
 Zones=true
 Scroll=true
@@ -144,9 +146,11 @@ class Lab:
     def janela(self, linha):
         self.app.stdin.write(linha + "\n")
         self.app.stdin.flush()
-        if self.app.stdout.readline() != "ok\n":
+        resposta = self.app.stdout.readline()
+        if not resposta.startswith("ok"):
             self.log.seek(0)
             raise Falha("janelas.py: " + linha + "\n" + self.log.read()[-1500:])
+        return resposta[2:].strip()
 
     def estado(self):
         return json.loads(self.cmd("status --json"))
@@ -690,6 +694,45 @@ def interrompe(l):
     igual("f no lugar", l.acha("f")["box"], [512, 0, 512, 704])
 
 
+@caso("cliente lento: o tamanho pedido chega, sem vaivém de configures")
+def lenta(l):
+    l.abre(*"abc")
+    l.janela("slow b 300")
+    l.cmd("scroll left")
+    l.parado()
+    igual("foco em b", l.foco(), "b")
+    time.sleep(1)
+    antes = int(l.janela("configures b"))
+    for arg in ("67%", "33%", "75%"):
+        l.cmd("column width " + arg)
+    l.espera(lambda: l.acha("b")["box"][2] == 768, "b com 75%")
+    time.sleep(1.5)
+    depois = int(l.janela("configures b"))
+    time.sleep(1.5)
+    igual("configures param", int(l.janela("configures b")), depois)
+    # No máximo um por largura pedida.
+    verdade(f"configures: {depois - antes}", depois - antes <= 3)
+    b, c = l.acha("b")["box"], l.acha("c")["box"]
+    igual("c logo depois de b", c[0], b[0] + b[2])
+
+
+@caso("fechar durante a animação: a faixa termina certa", conf=CONF + "[ScrollAnimations]\nProfile=fluid\n")
+def fecha_animando(l):
+    l.abre(*"abcde")
+    l.cmd("scroll first")
+    l.janela("close a")
+    l.cmd("column width 75%")
+    l.janela("close c")
+    l.cmd("scroll last")
+    l.janela("close e")
+    l.espera(lambda: l.ordem() == "b d", "a, c e e saírem")
+    l.parado()
+    verdade("wlmaker de pé", l.vivo())
+    igual("foco", l.foco(), "d")
+    d = l.acha("d")["box"]
+    verdade(f"d inteira na tela ({d})", d[0] >= 0 and d[0] + d[2] <= 1024)
+
+
 @caso("configuração: aplicada na hora; a inválida é recusada com o motivo")
 def configuracao(l):
     l.abre(*"ab")
@@ -707,6 +750,24 @@ def configuracao(l):
     l.cmd("reload")
     l.parado()
     igual("consertada", (l.estado()["config_error"], l.acha("a")["box"][0]), (None, 0))
+
+
+@caso("reiniciar as configurações: o padrão volta, as janelas à vista", cliente=True)
+def reinicia(l):
+    l.abre(*"abcd")
+    # Como o botão das Preferências: o cliente desliga tudo e o arquivo sai.
+    subprocess.run([CLIENTE, "--reset"], env=l.env, stdout=subprocess.DEVNULL, check=True, timeout=10)
+    os.rename(l.conf, l.conf + ".bak")
+    l.cmd("reload")
+    l.parado()
+    verdade("wlmaker de pé", l.vivo())
+    igual("modo padrão", l.estado()["mode"], "zones")
+    for n in "abcd":
+        j = l.acha(n)
+        verdade(f"{n} na tela ({j['box']})", 0 <= j["box"][0] and j["box"][0] + j["box"][2] <= 1024)
+    l.cmd("mode scroll")
+    l.parado()
+    igual("a faixa volta", sorted(l.ordem().split()), list("abcd"))
 
 
 @caso("clique só na parte visível da coluna; fora dela, nada")
@@ -1442,6 +1503,41 @@ def eventos(l):
     igual("quem sai libera a vaga", Eventos(l).ouve(0.3), set())
 
 
+def memoria(pid):
+    """Rss do processo, em KiB."""
+    with open(f"/proc/{pid}/status") as f:
+        return next(int(linha.split()[1]) for linha in f if linha.startswith("VmRSS:"))
+
+
+# O cairo 1.18.6 erra a busca das fontes toy no cache (commit 46d1e26c) e recria
+# uma fonte por texto desenhado até encher as 256 guardadas.
+@caso("sessão longa: abrir, agrupar, rolar, trocar de área e fechar não fazem a memória crescer", memoria=True,
+      todo="o cairo 1.18.6 recria as fontes toy")
+def sessao_longa(l):
+    def rodada():
+        for n in "abcdef":
+            l.janela("open " + n)
+        l.espera(lambda: sum(len(c["windows"]) for c in l.area().get("columns", [])) == 6, "seis janelas")
+        for op in ("scroll first", "column merge", "column tabbed toggle", "scroll last", "column width 75%",
+                   "workspace next", "workspace previous", "overview on", "overview off"):
+            l.cmd(op)
+        for n in "abcdef":
+            l.janela("close " + n)
+        l.espera(lambda: not l.area().get("columns"), "nenhuma janela")
+
+    # O aquecimento enche os caches e as arenas do malloc.
+    for _ in range(5):
+        rodada()
+    l.parado()
+    antes = memoria(l.wlmaker.pid)
+    for _ in range(20):
+        rodada()
+    l.parado()
+    cresceu = memoria(l.wlmaker.pid) - antes
+    # 120 janelas: mais que isso seriam mais de 4 KiB perdidos por janela.
+    verdade(f"Rss cresceu {cresceu} KiB", cresceu < 512)
+
+
 def falta():
     if not WLMAKER:
         return "sem wlmaker"
@@ -1468,6 +1564,8 @@ def main():
         return 0
     sem_gestos = subprocess.run(["sh", "-c", "command -v cc && pkg-config --exists wlroots-0.20 wayland-server"],
                                 stdout=subprocess.DEVNULL).returncode
+    with open(WLMAKER, "rb") as f:
+        asan = b"__asan_init" in f.read()
     casos = [c for c in CASOS if not sys.argv[1:] or c[0] in sys.argv[1:]]
     print("TAP version 13\n1..%d" % len(casos), flush=True)
     falhas = 0
@@ -1475,6 +1573,13 @@ def main():
         if args.get("gestos") and sem_gestos:
             print(f"ok {n} - {nome} # SKIP sem cc ou os cabeçalhos do wlroots", flush=True)
             continue
+        if args.pop("cliente", False) and not CLIENTE:
+            print(f"ok {n} - {nome} # SKIP sem o cliente wmake-zones", flush=True)
+            continue
+        if args.pop("memoria", False) and asan:
+            print(f"ok {n} - {nome} # SKIP wlmaker com ASan: a quarentena dele infla o Rss", flush=True)
+            continue
+        todo = args.pop("todo", None)
         erro = None
         lab = None
         try:
@@ -1488,8 +1593,8 @@ def main():
                     lab.fim()
                 except Falha as e:
                     erro = f"{erro or ''}\n{e}"
-        falhas += erro is not None
-        print(f"{'not ok' if erro else 'ok'} {n} - {nome}: {titulo}", flush=True)
+        falhas += erro is not None and not todo
+        print(f"{'not ok' if erro else 'ok'} {n} - {nome}: {titulo}" + (f" # TODO {todo}" if todo else ""), flush=True)
         for linha in (erro or "").splitlines():
             print("#   " + linha, flush=True)
     return int(falhas > 0)

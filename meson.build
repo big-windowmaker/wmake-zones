@@ -65,7 +65,7 @@ wl_scanner = find_program('wayland-scanner', native: true, required: get_option(
 have_wl = wl_client.found() and cairo.found() and wl_scanner.found()
 
 if have_x11
-  executable('wmake-zones',
+  wz_client = executable('wmake-zones',
     files('src/x11/wzx-main.c', 'src/x11/wzx-wm.c', 'src/x11/wzx-drag.c', 'src/x11/wzx-overlay.c',
           'src/x11/wzx-tile.c', 'src/x11/wzx-scroll.c', 'src/x11/wzx-keys.c', 'src/x11/wzx-ipc.c', 'src/x11/wzx-dockapp.c'),
     dependencies: [engine_dep, x11, xi, xrandr, xext, xft, xrender, fontconfig, xinerama],
