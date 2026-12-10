@@ -1,5 +1,32 @@
 # Mudanças
 
+## 0.6.0 — 2026-12-10
+
+Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
+1:0.8.r96.g5576886-16). O X11 continua com colunas inteiras.
+
+- **Faixa contínua**: a visualização rola por pixel e mostra a coluna ao
+  lado pela metade, recortada na área útil. Colunas com abas, larguras
+  predefinidas, fixas e relativas, centralizar a ativa (`CenterFocused`) e
+  rolagem pela borda ao arrastar.
+- **Áreas de trabalho dinâmicas** (`[DynamicWorkspaces]`): sempre uma vazia
+  no fim, uma faixa por monitor, mover janela ou coluna entre áreas e
+  monitores; barras externas as veem pelo `ext-workspace-v1`.
+- **Visão geral** (`overview on|off|toggle`, `[ScrollOverview]`): as áreas
+  uma sobre a outra, ao vivo; clique, teclas e arrastar entre áreas; canto
+  ativo opcional. Parada, não desenha nenhum quadro.
+- **Gestos do touchpad** (`[ScrollGestures]`): três dedos rolam a faixa e
+  trocam de área, quatro abrem a visão geral; os outros gestos chegam ao
+  programa.
+- **Animações** (`[ScrollAnimations] Profile=off|economy|balanced|fluid`).
+- **Eventos**: `wmake-zones events` imprime uma linha JSON por mudança
+  (modo, monitor, área, layout, foco); o dockapp do wlmaker os recebe em vez
+  de perguntar.
+- **Preferências**: a página da Rolagem ganha as opções que só o wlmaker
+  usa.
+- Uma chave inválida dessas seções recusa o arquivo inteiro e mantém a
+  configuração anterior; o motivo aparece em `status --json`.
+
 ## 0.5.3 — 2026-11-24
 
 A troca de layout volta ao ladrilho do Dock, no lugar das setas antigas.
