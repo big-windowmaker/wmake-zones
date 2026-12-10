@@ -97,10 +97,51 @@ arquivo de configuração por inotify e o layout em efeito, do `status`.
   redimensioná-la muda a largura da coluna (lida 150 ms depois, como no
   mosaico).
 
+## Faixa contínua, áreas dinâmicas e visão geral (0.6)
+
+* Faixa contínua: as colunas ficam lado a lado numa faixa maior que a
+  saída, e a visualização (`wz_view` do núcleo) é um deslocamento dela.
+  Uma coluna que sai da área útil é recortada (`wlmtk_element` com recorte,
+  sem redimensionar nem esconder o cliente) e só a parte à vista recebe o
+  ponteiro. A visualização mexe o mínimo para mostrar a coluna ativa, ou a
+  centraliza (`CenterFocused`). Larguras em %, px, ±, `full` e `expand`;
+  alturas por janela dentro da coluna.
+* Abas: uma coluna com abas mostra só a janela ativa, com uma barra de
+  títulos acima; clique, roda, arraste e as teclas da coluna trocam a aba.
+* Áreas de trabalho por saída (o toolkit liga cada uma a uma saída e move
+  as janelas junto com ela). Na Rolagem, as dinâmicas: sempre uma vazia no
+  fim de cada saída, e a que esvazia some, salvo a nomeada e a que está à
+  vista. Janelas e colunas passam de uma área ou saída para outra sem
+  desmapear, com o foco, a largura e o grupo. Barras externas as veem e
+  trocam pelo `ext-workspace-v1`.
+* Visão geral: uma árvore de cena acima das janelas
+  (`wlmtk_desktop_set_overview_tree`) com as áreas uma sobre a outra, por
+  saída. As janelas aparecem por espelhos dos buffers que o cliente já
+  enviou (`mirror.c`): o conteúdo é ao vivo e nada é copiado. Parada, ela
+  não gera quadros: os espelhos só mudam de ordem quando a ordem muda.
+  Abre pelo comando `overview`, pelo atalho, por um deslize de quatro
+  dedos (que ela acompanha) ou pelo canto (`HotCorner`); o teclado vem pelo
+  grab do `wlmim`.
+* Gestos: os deslizes do touchpad com o número de dedos configurado são do
+  compositor (rolar a faixa, trocar de área, visão geral); os outros
+  chegam ao programa. A faixa segue os dedos e, com inércia, continua
+  depois de soltar até parar numa coluna.
+* Animações: rolar a faixa e trocar de área animam pelo perfil de
+  `ScrollAnimations`; um comando ou gesto no meio da animação parte de onde
+  a faixa está.
+* Eventos: um cliente que manda `events` ao socket fica conectado e recebe
+  uma linha JSON por mudança (`mode`, `output`, `workspace`, `layout`,
+  `focus`). O compositor compara um resumo do estado numa fonte ociosa do
+  laço de eventos: uma rajada vira uma linha por tipo, e sem assinantes
+  nada é calculado. O dockapp e `wmake-zones events` usam isso no lugar de
+  perguntar o `status` de tempos em tempos.
+
 ## Diferenças em relação ao X11
 
-Desde a 0.3, nenhuma no que o usuário faz. Conferido pelo teste funcional
-do Wayland (48 verificações, com o wlmaker de verdade):
+Nas Zonas e no Mosaico, nenhuma no que o usuário faz desde a 0.3 (teste
+funcional do Wayland, com o wlmaker de verdade). A Rolagem do wlmaker vai
+além da do X11, onde o Window Maker não recorta janelas nem tem áreas por
+monitor (teste `wayland-strip.py`):
 
 | Recurso | X11 | Wayland |
 |---|---|---|
@@ -117,6 +158,12 @@ do Wayland (48 verificações, com o wlmaker de verdade):
 | Dockapp: modos, roda, menu | sim (balão) | sim (prévia das zonas na roda; menu do wlmaker) |
 | Preferências e editor | GTK 3 | GTK 3 nativo |
 | Translucidez | com picom | sempre |
+| Rolagem: colunas, grupos, larguras, memória por modo | sim | sim |
+| Rolagem: coluna em parte à vista | não (só colunas inteiras) | sim |
+| Rolagem: abas, `full`, `expand`, alturas | não | sim |
+| Áreas de trabalho dinâmicas e por monitor | não | sim |
+| Visão geral, gestos do touchpad, animações | não | sim |
+| `events` (notificação das mudanças) | não | sim |
 
 O que continua diferente por natureza: no X11 o Window Maker decora e
 move as janelas e o wmake-zones pede (`XMoveResizeWindow`); no Wayland o

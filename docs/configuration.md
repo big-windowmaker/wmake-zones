@@ -40,6 +40,20 @@ completo fica em `/usr/share/doc/wmake-zones/wmake-zones.conf.example`.
 | | `Insert` | column | janela nova: `column` (coluna nova à direita da ativa) ou `stack` (embaixo, na coluna ativa) |
 | | `Align` | left | colunas que não enchem a tela: `left` ou `center` |
 | | `Gap`, `OuterGap` | 6, 6 | |
+| | `CenterFocused` | never | só no wlmaker: `never` (rola o mínimo), `on-overflow` (centraliza quando a coluna não cabe ao lado da anterior), `always` |
+| | `EdgeScroll` | true | só no wlmaker: arrastar uma janela até a borda rola a faixa |
+| DynamicWorkspaces | `Enabled` | true | wlmaker, Rolagem: sempre uma área vazia no fim de cada monitor; a que esvazia some, salvo a nomeada e a que está à vista |
+| ScrollGestures | `Enabled` | true | deslizes do touchpad no wlmaker |
+| | `Fingers` | 3 | 3–5: para o lado rola a faixa, para cima e para baixo troca de área |
+| | `OverviewFingers` | 4 | 3–5: abre e fecha a visão geral |
+| | `Natural` | true | a faixa segue os dedos |
+| | `Inertia` | true | um deslize rápido continua depois de soltar |
+| | `Sensitivity` | 1.0 | 0.1–10 |
+| | `Distance` | 300 | 50–2000 px de deslize até a área vizinha |
+| ScrollAnimations | `Profile` | balanced | `off`, `economy` (90 ms), `balanced` (160 ms), `fluid` (260 ms) |
+| ScrollOverview | `Enabled` | true | visão geral das áreas no wlmaker |
+| | `HotCorner` | false | o canto superior esquerdo abre e fecha a visão geral |
+| | `Zoom` | 50 | 20–80, tamanho das áreas, % da tela |
 | Dockapp | `LeftClick` | next | `next` (próxima opção do modo: layout das Zonas, algoritmo do Mosaico, largura da coluna na Rolagem; desligado, religa), `mode` (Zonas → Mosaico → Rolagem), `enable`, `layouts`, `zones`, `autotile`, `none` |
 | | `MiddleClick` | enable | desliga / religa o último modo |
 | | `Wheel` | layout | `layout` (anterior/próximo; no Mosaico o algoritmo, na Rolagem a coluna) ou `none` |
@@ -52,7 +66,10 @@ completo fica em `/usr/share/doc/wmake-zones/wmake-zones.conf.example`.
 | State | `RestoreWindowSnapping` | | uso interno |
 
 Valores inválidos ficam no padrão; um layout com árvore inválida é
-ignorado. O serviço só escreve o arquivo por comandos do usuário (ligar,
+ignorado. Nas chaves que só o wlmaker usa (`CenterFocused`, `EdgeScroll` e
+as seções `DynamicWorkspaces` e `Scroll*`), um valor inválido recusa o
+arquivo inteiro: a sessão continua com a configuração anterior, e
+`status --json` mostra a chave errada em `config_error`. O serviço só escreve o arquivo por comandos do usuário (ligar,
 trocar layout), nunca durante um arrasto, e preserva comentários e chaves
 desconhecidas (escrita atômica, `rename`). Cada gravação trava um
 `wmake-zones.conf.lock` ao lado, para o serviço e as preferências não
