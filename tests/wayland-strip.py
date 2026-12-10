@@ -34,6 +34,13 @@ Width=50
 Gap=0
 OuterGap=0
 """
+FIXAS = CONF + "[DynamicWorkspaces]\nEnabled=false\n"
+
+# Como o Big WindowMaker: quatro áreas sem nome além do número.
+ESTADO = """{
+  Clip = { Output = { Name = "*"; }; Edge = BOTTOM; Anchor = RIGHT; };
+  Workspaces = ( { Name = "1"; }, { Name = "2"; }, { Name = "3"; }, { Name = "4"; } );
+}"""
 
 
 class Falha(Exception):
@@ -64,7 +71,9 @@ class Lab:
                         NO_AT_BRIDGE="1", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local", GDK_BACKEND="wayland",
                         ASAN_OPTIONS="detect_leaks=0")
         self.log = open(self.tmp + "/wlmaker.log", "w+")
-        self.wlmaker = self.roda([WLMAKER], env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
+        with open(self.tmp + "/State.plist", "w") as f:
+            f.write(ESTADO)
+        self.wlmaker = self.roda([WLMAKER, "--state_file", self.tmp + "/State.plist"], env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
                                                     WLR_X11_OUTPUTS=str(saidas)), log=self.log)
         self.sock = self.espera(lambda: next(iter(glob.glob(self.tmp + "/run/wmake-zones/*.sock")), None), "socket")
         self.env["WAYLAND_DISPLAY"] = next(
@@ -574,7 +583,7 @@ def redimensiona(l):
     igual("altura cheia", l.acha("a")["box"][3], 704)
 
 
-@caso("dois monitores: uma faixa em cada, sem invadir o vizinho", saidas=2)
+@caso("dois monitores: uma faixa em cada, sem invadir o vizinho", saidas=2, conf=FIXAS)
 def dois_monitores(l):
     l.abre(*"abc")
     l.aponta(1500, 740)
@@ -594,7 +603,7 @@ def dois_monitores(l):
     igual("x inteira no segundo", (px(20, 300), px(500, 300)), (cor("x"), cor("x")))
 
 
-@caso("monitor sai e volta: as colunas mudam de monitor e voltam", saidas=2)
+@caso("monitor sai e volta: as colunas mudam de monitor e voltam", saidas=2, conf=FIXAS)
 def monitor_sai(l):
     l.abre(*"ab")
     l.aponta(1500, 740)
@@ -646,6 +655,238 @@ def menu(l):
     antes = l.imagem()(600, 330)
     l.aponta(480, 300, "click", 3)
     l.espera(lambda: l.imagem()(600, 330) != antes, "menu por cima de b")
+
+
+# Áreas de trabalho dinâmicas: "1:2 2:0*" são as áreas de um monitor, com as
+# janelas de cada uma e um asterisco na mostrada.
+
+
+def areas(l, saida=0):
+    fim = []
+    for a in l.areas(saida):
+        n = len(a["windows"]) + sum(len(c["windows"]) for c in a.get("columns", []))
+        fim.append(f"{a['number']}:{n}" + ("*" if a["shown"] else ""))
+    return " ".join(fim)
+
+
+def quer_areas(l, quer, saida=0):
+    try:
+        l.espera(lambda: areas(l, saida) == quer, quer, 3)
+    except Falha:
+        raise Falha(f"áreas: veio {areas(l, saida)!r}, esperado {quer!r}") from None
+
+
+@caso("áreas dinâmicas: uma vazia no fim; usada a última, nasce outra; esvaziada, some")
+def dinamicas(l):
+    quer_areas(l, "1:0*")
+    l.abre(*"ab")
+    quer_areas(l, "1:2* 2:0")
+    l.cmd("workspace next")
+    quer_areas(l, "1:2 2:0*")
+    l.abre("c")
+    quer_areas(l, "1:2 2:1* 3:0")
+    l.cmd("workspace next")
+    l.abre("d")
+    quer_areas(l, "1:2 2:1 3:1* 4:0")
+    l.cmd("workspace 1")
+    verdade("antes da primeira não há nada", "error=" in l.cmd("workspace previous"))
+    quer_areas(l, "1:2* 2:1 3:1 4:0")
+    l.cmd("workspace 2")
+    igual("foco lembrado", l.espera(l.foco, "foco"), "c")
+    l.janela("close c")
+    # A ativa fica, mesmo vazia; ao sair dela, some.
+    quer_areas(l, "1:2 2:0* 3:1 4:0")
+    l.cmd("workspace previous")
+    quer_areas(l, "1:2* 2:1 3:0")
+    igual("foco na 1", l.espera(l.foco, "foco"), "b")
+
+
+@caso("área de trabalho: a visualização e o foco voltam como estavam")
+def area_memoria(l):
+    l.abre(*"abcd")
+    l.cmd("scroll first")
+    l.cmd("scroll right")
+    l.parado()
+    antes = l.foco(), l.area()["view"], l.acha("b")["box"]
+    for volta in ("workspace previous", "workspace 1"):
+        l.cmd("workspace next")
+        l.espera(lambda: l.area()["number"] == 2, "área 2")
+        l.cmd(volta)
+        l.espera(lambda: l.area()["number"] == 1, "área 1")
+        l.parado()
+        igual("igual", (l.foco(), l.area()["view"], l.acha("b")["box"]), antes)
+
+
+@caso("janela e coluna para outra área: vão com o foco, a largura e o grupo")
+def entre_areas(l):
+    l.abre(*"abcd")
+    l.cmd("column merge left")
+    l.cmd("column width 33%")
+    l.parado()
+    igual("grupo", l.ordem(), "a b [c d]")
+    l.cmd("workspace move-column next")
+    quer_areas(l, "1:2 2:2* 3:0")
+    l.parado()
+    igual("coluna inteira", (l.ordem(), l.larguras(), l.foco()), ("[c d]", [337], "d"))
+    l.cmd("workspace move-window previous")
+    quer_areas(l, "1:3* 2:1 3:0")
+    l.parado()
+    igual("só a janela, à direita da ativa", (l.ordem(), l.foco()), ("a b d", "d"))
+    l.cmd("workspace move-window new")
+    quer_areas(l, "1:2 2:1* 3:1 4:0")
+    igual("área nova no meio", l.ordem(), "d")
+    l.cmd("workspace move-window 9")
+    quer_areas(l, "1:2 2:1 3:1* 4:0")
+    l.parado()
+    igual("além da última: a vazia do fim", (l.ordem(), l.foco()), ("d", "d"))
+
+
+@caso("minimizar a última janela: a área não some")
+def area_minimizada(l):
+    l.abre("a")
+    l.cmd("workspace next")
+    l.abre("b")
+    l.janela("minimize b")
+    l.espera(lambda: l.acha("b")["minimized"], "minimizar")
+    l.cmd("workspace next")
+    quer_areas(l, "1:1 2:1 3:0*")
+    l.cmd("workspace 1")
+    quer_areas(l, "1:1* 2:1 3:0")
+
+
+@caso("área com nome: fica vazia sem sumir; sem o nome, some")
+def area_nome(l):
+    l.abre("a")
+    l.cmd("workspace next")
+    l.cmd("workspace name Correio e agenda")
+    quer_areas(l, "1:1 2:0* 3:0")
+    l.cmd("workspace 1")
+    l.parado()
+    quer_areas(l, "1:1* 2:0 3:0")
+    l.cmd("workspace Correio e agenda")
+    igual("pelo nome", l.espera(lambda: l.area(), "área")["name"], "Correio e agenda")
+    l.cmd("mode zones")
+    l.parado()
+    l.cmd("mode scroll")
+    l.parado()
+    verdade("o nome fica na volta ao modo", any(a["name"] == "Correio e agenda" and a["named"] for a in l.areas()))
+    l.cmd("workspace Correio e agenda")
+    l.cmd("workspace name")
+    l.cmd("workspace 1")
+    quer_areas(l, "1:1* 2:0")
+
+
+@caso("criar acima e abaixo, reordenar")
+def area_ordem(l):
+    l.abre("a")
+    l.cmd("workspace add above")
+    quer_areas(l, "1:0* 2:1 3:0")
+    l.abre("x")
+    quer_areas(l, "1:1* 2:1 3:0")
+    l.cmd("workspace move down")
+    quer_areas(l, "1:1 2:1* 3:0")
+    igual("x vai junto", l.ordem(), "x")
+    l.cmd("workspace 1")
+    l.espera(lambda: l.foco() == "a", "a na primeira")
+    l.cmd("workspace add below")
+    quer_areas(l, "1:1 2:0* 3:1 4:0")
+
+
+@caso("R -> Z -> R com áreas dinâmicas: cada janela na sua, e as fixas como antes")
+def area_modos(l):
+    l.cmd("mode zones")
+    l.espera(lambda: l.estado()["mode"] == "zones", "zonas")
+    fixas = [a["name"] for a in l.areas()]
+    l.cmd("mode scroll")
+    quer_areas(l, "1:0*")
+    l.abre(*"ab")
+    l.cmd("workspace next")
+    l.abre(*"cd")
+    l.cmd("column merge left")
+    l.parado()
+    antes = l.ordem(), l.larguras(), l.foco(), [l.acha(n)["workspace"] for n in "abcd"]
+    for modo in ("zones", "off", "tiling"):
+        l.cmd("mode " + modo)
+        l.espera(lambda: "columns" not in l.area(), "sair da faixa")
+        l.parado()
+        igual("áreas fixas outra vez", [a["name"] for a in l.areas()][:len(fixas)], fixas)
+        igual("cada janela na sua área", [l.acha(n)["workspace"] for n in "abcd"], antes[3])
+        l.cmd("mode scroll")
+        l.espera(lambda: "columns" in l.area(), "voltar")
+        l.parado()
+        igual("de volta de " + modo,
+              (l.ordem(), l.larguras(), l.foco(), [l.acha(n)["workspace"] for n in "abcd"]), antes)
+        quer_areas(l, "1:2 2:2* 3:0")
+
+
+@caso("desligar e ligar as áreas dinâmicas na configuração: a faixa fica", conf=FIXAS)
+def area_liga(l):
+    l.abre(*"abc")
+    l.cmd("column merge left")
+    l.parado()
+    antes = l.ordem(), l.larguras(), l.foco()
+    fixas = areas(l)
+    l.escreve_conf(CONF)
+    l.cmd("reload")
+    quer_areas(l, "1:3* 2:0")
+    l.parado()
+    igual("ligadas", (l.ordem(), l.larguras(), l.foco()), antes)
+    l.escreve_conf(FIXAS)
+    l.cmd("reload")
+    quer_areas(l, fixas)
+    l.parado()
+    igual("desligadas", (l.ordem(), l.larguras(), l.foco()), antes)
+
+
+@caso("dois monitores: áreas independentes, foco e janelas entre eles", saidas=2)
+def area_monitores(l):
+    l.abre(*"ab")
+    quer_areas(l, "1:2* 2:0", 0)
+    quer_areas(l, "1:0*", 1)
+    l.cmd("monitor focus right")
+    l.abre(*"xy")
+    quer_areas(l, "1:2* 2:0", 1)
+    l.cmd("workspace next")
+    l.abre("z")
+    quer_areas(l, "1:2 2:1* 3:0", 1)
+    quer_areas(l, "1:2* 2:0", 0)
+    l.cmd("focus left")
+    igual("foco no outro monitor", l.espera(l.foco, "foco"), "b")
+    l.cmd("monitor move-window right")
+    quer_areas(l, "1:1* 2:0", 0)
+    quer_areas(l, "1:2 2:2* 3:0", 1)
+    l.parado()
+    igual("b com o foco, à direita de z", (l.ordem(1), l.foco()), ("z b", "b"))
+    igual("dentro do segundo monitor", l.acha("b")["box"][0] >= 1024, True)
+    l.cmd("workspace to-monitor left")
+    quer_areas(l, "1:1 2:2* 3:0", 0)
+    quer_areas(l, "1:2* 2:0", 1)
+    l.parado()
+    igual("a área inteira mudou", (l.ordem(0), l.foco()), ("z b", "b"))
+    l.aponta(1500, 300, "click", 1)
+    l.espera(lambda: l.foco() in ("x", "y"), "clique dá o foco ao outro monitor")
+
+
+@caso("áreas dinâmicas e monitor que sai e volta: as áreas voltam", saidas=2)
+def area_hotplug(l):
+    l.abre(*"ab")
+    l.cmd("monitor focus right")
+    l.abre(*"xy")
+    l.cmd("workspace next")
+    l.abre("z")
+    l.cmd("workspace previous")
+    l.cmd("monitor focus left")
+    l.parado()
+    antes = [l.ordem(0), l.ordem(1), areas(l, 0), areas(l, 1), l.foco()]
+    igual("antes", antes, ["a b", "x y", "1:2* 2:0", "1:2* 2:1 3:0", "b"])
+    for _ in range(3):
+        subprocess.run(["wlr-randr", "--output", "X11-2", "--off"], env=l.env, check=True)
+        l.espera(lambda: len(l.estado()["outputs"]) == 1, "sair")
+        quer_areas(l, "1:2* 2:2 3:1 4:0")
+        subprocess.run(["wlr-randr", "--output", "X11-2", "--on"], env=l.env, check=True)
+        l.espera(lambda: len(l.estado()["outputs"]) == 2, "voltar")
+        l.parado()
+        igual("de volta", [l.ordem(0), l.ordem(1), areas(l, 0), areas(l, 1), l.foco()], antes)
 
 
 def falta():
