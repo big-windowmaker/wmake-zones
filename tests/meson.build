@@ -44,6 +44,10 @@ if have_x11
   test('wayland-scroll', wl_scroll, args: [meson.project_build_root()], protocol: 'tap', timeout: 300,
        is_parallel: false, suite: 'wayland')
 endif
+# A faixa contínua: colunas, recorte, grupos, foco, memória e monitores, pelo
+# socket do wlmaker (não usa o cliente).
+test('wayland-strip', find_program('wayland-strip.py'), protocol: 'tap', timeout: 600,
+     is_parallel: false, suite: 'wayland')
 # Tradução: POTFILES completo, POT em dia com o código, catálogos válidos.
 po_check = find_program('po-check.sh')
 test('po', po_check, args: [meson.project_source_root()], protocol: 'tap')

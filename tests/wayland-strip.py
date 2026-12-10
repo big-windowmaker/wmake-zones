@@ -1,0 +1,697 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Rolagem contínua no wlmaker: colunas, visualização, recorte, foco, grupos,
+# abas, áreas de trabalho e monitores. Um wlmaker aninhado num Xvfb próprio
+# (renderizador pixman), comandado pelo socket e lido pelo "status --json".
+# Saída TAP.
+#
+#   WLMAKER=/caminho/wlmaker tests/wayland-strip.py [CASO...]
+#
+# Precisa de Xvfb, xdotool, grim, wlr-randr e python3-gobject; sem eles, "skip".
+import glob
+import io
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+WLMAKER = os.environ.get("WLMAKER") or shutil.which("wlmaker")
+CONF = """[General]
+Zones=true
+Scroll=true
+Gap=0
+OuterGap=0
+[Scroll]
+Width=50
+Gap=0
+OuterGap=0
+"""
+
+
+class Falha(Exception):
+    pass
+
+
+class Lab:
+    """Xvfb, wlmaker e um processo de janelas, num HOME temporário."""
+
+    def __init__(self, conf=CONF, saidas=1, modo="scroll"):
+        self.tmp = tempfile.mkdtemp(prefix="wzs.", dir="/tmp")
+        self.procs = []
+        self.saidas = saidas
+        self.conf = self.tmp + "/home/.config/wmake-zones/wmake-zones.conf"
+        os.makedirs(os.path.dirname(self.conf))
+        os.makedirs(self.tmp + "/run", mode=0o700)
+        self.escreve_conf(conf)
+        r, w = os.pipe()
+        xvfb = self.roda(["Xvfb", "-displayfd", str(w), "-screen", "0", "2200x900x24", "-nolisten", "tcp"],
+                         env=os.environ, pass_fds=(w,))
+        os.close(w)
+        self.display = ":" + os.read(r, 16).decode().strip()
+        os.close(r)
+        self.xvfb = xvfb
+        self.env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
+        self.env.update(HOME=self.tmp + "/home", XDG_CONFIG_HOME=self.tmp + "/home/.config",
+                        XDG_RUNTIME_DIR=self.tmp + "/run", XDG_SESSION_TYPE="wayland", DISPLAY=self.display,
+                        NO_AT_BRIDGE="1", GSETTINGS_BACKEND="memory", GIO_USE_VFS="local", GDK_BACKEND="wayland",
+                        ASAN_OPTIONS="detect_leaks=0")
+        self.log = open(self.tmp + "/wlmaker.log", "w+")
+        self.wlmaker = self.roda([WLMAKER], env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
+                                                    WLR_X11_OUTPUTS=str(saidas)), log=self.log)
+        self.sock = self.espera(lambda: next(iter(glob.glob(self.tmp + "/run/wmake-zones/*.sock")), None), "socket")
+        self.env["WAYLAND_DISPLAY"] = next(
+            n for n in os.listdir(self.tmp + "/run") if n.startswith("wayland-") and n[8:].isdigit())
+        self.espera(lambda: self.cmd("ping") == "pong", "ping")
+        self.espera(lambda: len(self.estado()["outputs"]) == saidas, "saídas")
+        self.app = self.roda(["/usr/bin/python3", "-I", AQUI + "/tools/janelas.py"], env=self.env,
+                             log=self.log, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.aponta(500, 740)
+        self.cmd("mode " + modo)
+        self.espera(lambda: self.estado()["mode"] == modo, "modo")
+
+    def roda(self, args, log=subprocess.DEVNULL, **kw):
+        kw.setdefault("stdout", log)
+        p = subprocess.Popen(args, stderr=log, **kw)
+        self.procs.append(p)
+        return p
+
+    def escreve_conf(self, texto):
+        with open(self.conf, "w") as f:
+            f.write(texto)
+
+    def cmd(self, linha):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(5)
+            s.connect(self.sock)
+            s.sendall(linha.encode() + b"\n")
+            partes = []
+            while parte := s.recv(65536):
+                partes.append(parte)
+        return b"".join(partes).decode(errors="replace").strip()
+
+    def janela(self, linha):
+        self.app.stdin.write(linha + "\n")
+        self.app.stdin.flush()
+        if self.app.stdout.readline() != "ok\n":
+            self.log.seek(0)
+            raise Falha("janelas.py: " + linha + "\n" + self.log.read()[-1500:])
+
+    def estado(self):
+        return json.loads(self.cmd("status --json"))
+
+    def espera(self, cond, que, limite=8):
+        fim = time.monotonic() + limite
+        while time.monotonic() < fim:
+            try:
+                if v := cond():
+                    return v
+            except (OSError, KeyError, ValueError, StopIteration):
+                pass
+            time.sleep(0.03)
+        raise Falha("esperei por: " + que)
+
+    def abre(self, *nomes, args=""):
+        for n in nomes:
+            self.janela(f"open {n} {args}")
+            self.espera(lambda: self.acha(n), "janela " + n)
+        self.parado()
+
+    # --- leitura do estado ---
+
+    def areas(self, saida=0):
+        return self.estado()["outputs"][saida]["workspaces"]
+
+    def area(self, saida=0):
+        return next(a for a in self.areas(saida) if a["shown"])
+
+    def acha(self, nome):
+        for o in self.estado()["outputs"]:
+            for a in o["workspaces"]:
+                for j in [j for c in a.get("columns", []) for j in c["windows"]] + a["windows"]:
+                    if j["title"] == nome:
+                        return dict(j, output=o["name"], workspace=a["number"])
+        return None
+
+    def ordem(self, saida=0):
+        """As colunas da área mostrada: "a b c", com "[a b]" para um grupo e "<a b>" para abas."""
+        fim = []
+        for c in self.area(saida).get("columns", []):
+            n = " ".join(j["title"] for j in c["windows"])
+            fim.append(f"<{n}>" if c["tabbed"] else f"[{n}]" if len(c["windows"]) > 1 else n)
+        return " ".join(fim)
+
+    def larguras(self, saida=0):
+        return [c["width"] for c in self.area(saida).get("columns", [])]
+
+    def foco(self):
+        for o in self.estado()["outputs"]:
+            for a in o["workspaces"]:
+                for j in [j for c in a.get("columns", []) for j in c["windows"]] + a["windows"]:
+                    if j["focused"]:
+                        return j["title"]
+        return None
+
+    def parado(self):
+        """Espera o estado parar de mudar (tamanhos adotados, animação no fim)."""
+        antes = None
+        fim = time.monotonic() + 5
+        while time.monotonic() < fim:
+            agora = self.cmd("status --json")
+            if agora == antes:
+                time.sleep(0.2)
+                return
+            antes = agora
+            time.sleep(0.06)
+
+    def imagem(self, saida=None):
+        """A tela, como uma função (x, y) -> (r, g, b)."""
+        args = ["grim", "-t", "ppm"] + (["-o", saida] if saida else []) + ["-"]
+        ppm = io.BytesIO(subprocess.run(args, env=self.env, stdout=subprocess.PIPE, check=True).stdout)
+        ppm.readline()
+        larg, _ = (int(v) for v in ppm.readline().split())
+        ppm.readline()
+        dados = ppm.read()
+        return lambda x, y: tuple(dados[(y * larg + x) * 3:(y * larg + x) * 3 + 3])
+
+    def xdotool(self, *args):
+        subprocess.run(["xdotool", *(str(a) for a in args)], env=self.env, check=True)
+
+    def aponta(self, x, y, *depois):
+        """Leva o ponteiro a um ponto do layout: a janela do Xvfb vale por todas as saídas."""
+        self.xdotool("mousemove", x // self.saidas, y, *depois)
+
+    def arrasta(self, de, para):
+        meio = (de[0] + para[0]) // 2, (de[1] + para[1]) // 2
+        self.xdotool("mousemove", *de, "mousedown", 1, "mousemove", *meio, "sleep", "0.1", "mousemove", *para,
+                     "sleep", "0.1", "mouseup", 1)
+        self.parado()
+
+    def alterna(self, nome):
+        """Alt+Tab até NOME ter o foco (traz de volta a minimizada)."""
+        for n in range(1, 10):
+            self.xdotool("keydown", "alt", *["key", "Tab"] * n, "keyup", "alt")
+            self.parado()
+            if self.foco() == nome:
+                return
+        raise Falha("Alt+Tab não chegou a " + nome)
+
+    def vivo(self):
+        return self.wlmaker.poll() is None
+
+    def fim(self):
+        saiu = self.vivo()
+        for p in reversed(self.procs):
+            if p.poll() is None:
+                p.send_signal(signal.SIGTERM)
+        for p in reversed(self.procs):
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
+        self.log.seek(0)
+        texto = self.log.read()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        if not saiu:
+            raise Falha("o wlmaker caiu:\n" + texto[-3000:])
+        if "ERROR: AddressSanitizer" in texto or "runtime error:" in texto:
+            raise Falha("sanitizador:\n" + texto[-6000:])
+
+
+def cor(nome):
+    c = zlib.crc32(nome.encode())
+    return tuple(64 + (c >> s & 0x7f) for s in (0, 8, 16))
+
+
+def igual(que, veio, quer):
+    if veio != quer:
+        raise Falha(f"{que}: veio {veio!r}, esperado {quer!r}")
+
+
+def verdade(que, v):
+    if not v:
+        raise Falha(que)
+
+
+# --- Casos -----------------------------------------------------------------
+
+CASOS = []
+
+
+def caso(titulo, **lab):
+    def registra(f):
+        CASOS.append((f.__name__, titulo, lab, f))
+        return f
+    return registra
+
+
+@caso("três janelas de 50%: as larguras não mudam")
+def tres_janelas(l):
+    l.abre("a", "b", "c")
+    igual("ordem", l.ordem(), "a b c")
+    igual("larguras", l.larguras(), [512, 512, 512])
+    igual("caixa de c", l.acha("c")["box"], [512, 0, 512, 704])
+    igual("foco", l.foco(), "c")
+
+
+@caso("dez janelas: a faixa cresce para o lado")
+def dez_janelas(l):
+    l.abre(*"abcdefghij")
+    igual("larguras", l.larguras(), [512] * 10)
+    igual("a, à esquerda", l.acha("a")["box"][0], -4096)
+    verdade("a fora da vista", not l.acha("a")["visible"])
+    verdade("j à vista", l.acha("j")["visible"])
+
+
+@caso("coluna parcial: aparece e é recortada na área útil")
+def coluna_parcial(l):
+    l.abre("a", "b", "c")
+    l.cmd("column width 67%")
+    l.parado()
+    b, c = l.acha("b")["box"], l.acha("c")["box"]
+    igual("c inteira, à direita", c[0] + c[2], 1024)
+    verdade(f"b aparece em parte ({b})", b[0] < c[0] and b[0] + b[2] == c[0] and b[0] < 0 < b[0] + b[2])
+    px = l.imagem()
+    igual("cor na parte visível de b", px(20, 300), cor("b"))
+    igual("cor de c", px(c[0] + 40, 300), cor("c"))
+
+
+@caso("fechar sem foco: a visualização fica, e o foco também")
+def fecha_sem_foco(l):
+    l.abre(*"abcde")
+    l.cmd("scroll left")
+    l.parado()
+    antes = l.acha("d")["box"]
+    l.janela("close b")
+    l.espera(lambda: l.ordem() == "a c d e", "b sair")
+    l.parado()
+    igual("foco", l.foco(), "d")
+    igual("d não saiu do lugar", l.acha("d")["box"], antes)
+
+
+@caso("fechar a ativa: o foco vai para a coluna vizinha")
+def fecha_ativa(l):
+    l.abre(*"abcd")
+    l.cmd("scroll first")
+    l.cmd("scroll right")
+    l.parado()
+    igual("foco em b", l.foco(), "b")
+    l.janela("close b")
+    l.espera(lambda: l.ordem() == "a c d", "b sair")
+    l.parado()
+    igual("foco em c", l.foco(), "c")
+
+
+@caso("fechar a recém-aberta: volta à anterior, com a visualização de antes")
+def fecha_recente(l):
+    l.abre(*"abcd")
+    l.cmd("scroll first")
+    l.parado()
+    antes = l.acha("a")["box"]
+    l.abre("x")
+    igual("ordem", l.ordem(), "a x b c d")
+    l.janela("close x")
+    l.espera(lambda: l.ordem() == "a b c d", "x sair")
+    l.parado()
+    igual("foco em a", l.foco(), "a")
+    igual("a no lugar de antes", l.acha("a")["box"], antes)
+
+
+@caso("agrupar, reordenar, alturas e separar")
+def grupo(l):
+    l.abre(*"abc")
+    l.cmd("column merge left")
+    l.parado()
+    igual("juntas", l.ordem(), "a [b c]")
+    igual("alturas iguais", [l.acha(n)["box"][3] for n in "bc"], [352, 352])
+    l.cmd("move up")
+    l.parado()
+    igual("c acima", l.ordem(), "a [c b]")
+    igual("foco em c", l.foco(), "c")
+    l.cmd("column height 25%")
+    l.parado()
+    igual("alturas", [l.acha(n)["box"][3] for n in "cb"], [176, 528])
+    l.cmd("column height equal")
+    l.parado()
+    igual("alturas iguais outra vez", [l.acha(n)["box"][3] for n in "cb"], [352, 352])
+    l.cmd("column split")
+    l.parado()
+    igual("separadas", l.ordem(), "a b c")
+    igual("foco segue em c", l.foco(), "c")
+
+
+@caso("larguras: predefinidas, fixa, relativa, cheia e expandida")
+def larguras(l):
+    l.abre(*"ab")
+    for arg, quer in (("25%", 256), ("33%", 337), ("50%", 512), ("67%", 686), ("75%", 768), ("100%", 1024),
+                      ("300", 300), ("+100", 400), ("-50", 350)):
+        l.cmd("column width " + arg)
+        igual("largura " + arg, l.larguras()[1], quer)
+    l.cmd("column full")
+    igual("cheia", l.larguras()[1], 1024)
+    l.cmd("column full")
+    igual("de volta", l.larguras()[1], 350)
+    l.cmd("column expand")
+    igual("expandida no que sobra", l.larguras(), [512, 512])
+    verdade("argumento inválido é recusado", "error=" in l.cmd("column width banana"))
+    igual("e nada muda", l.larguras(), [512, 512])
+
+
+@caso("maximizar: a coluna ocupa a área; de novo, volta")
+def maximiza(l):
+    l.abre(*"ab")
+    l.janela("maximize b")
+    l.espera(lambda: l.larguras()[1] == 1024, "coluna cheia")
+    l.parado()
+    igual("b na área toda", l.acha("b")["box"], [0, 0, 1024, 704])
+    l.janela("maximize b")
+    l.espera(lambda: l.larguras()[1] == 512, "largura de antes")
+
+
+@caso("tela cheia e de volta: a coluna e as larguras ficam")
+def tela_cheia(l):
+    l.abre(*"abc")
+    l.cmd("scroll left")
+    l.parado()
+    l.janela("fullscreen b")
+    l.espera(lambda: l.acha("b")["fullscreen"], "tela cheia")
+    l.parado()
+    igual("cor de b na tela toda", (l.imagem()(5, 5), l.imagem()(1018, 760)), (cor("b"), cor("b")))
+    l.cmd("scroll right")
+    l.parado()
+    igual("foco em c", l.foco(), "c")
+    igual("c à vista, b escondida", l.imagem()(1000, 300), cor("c"))
+    l.cmd("scroll left")
+    l.parado()
+    igual("b outra vez na tela toda", l.imagem()(1018, 760), cor("b"))
+    l.janela("unfullscreen b")
+    l.espera(lambda: not l.acha("b")["fullscreen"], "sair da tela cheia")
+    l.parado()
+    igual("ordem", l.ordem(), "a b c")
+    igual("larguras", l.larguras(), [512] * 3)
+    igual("altura de b", l.acha("b")["box"][3], 704)
+
+
+@caso("minimizar e restaurar: volta à coluna, à linha e à largura")
+def minimiza(l):
+    l.abre(*"abcd")
+    l.cmd("scroll first")
+    l.cmd("scroll right")
+    l.cmd("column width 33%")
+    l.parado()
+    l.janela("minimize b")
+    l.espera(lambda: l.ordem() == "a c d", "b sair")
+    l.parado()
+    igual("foco na vizinha", l.foco(), "c")
+    l.alterna("b")
+    igual("ordem", l.ordem(), "a b c d")
+    igual("larguras", l.larguras(), [512, 337, 512, 512])
+
+
+@caso("diálogo modal: flutua acima da faixa, e o foco volta ao pai")
+def dialogo(l):
+    l.abre(*"ab")
+    l.janela("dialog d b")
+    l.espera(lambda: l.acha("d"), "diálogo")
+    l.parado()
+    d = l.acha("d")
+    verdade("fora da faixa", not d["column"])
+    igual("foco", l.foco(), "d")
+    igual("ordem", l.ordem(), "a b")
+    x, y, w, h = d["box"]
+    igual("acima das colunas", l.imagem()(x + w // 2, y + h // 2), cor("d"))
+    l.janela("close d")
+    l.espera(lambda: not l.acha("d"), "diálogo fechar")
+    l.parado()
+    igual("foco no pai", l.foco(), "b")
+
+
+@caso("janela de tamanho fixo: não entra na faixa")
+def fixa(l):
+    l.abre("a")
+    l.janela("fixed f 240x120")
+    l.espera(lambda: l.acha("f"), "f")
+    l.parado()
+    igual("ordem", l.ordem(), "a")
+
+
+@caso("tamanho mínimo: a coluna aparece com ele, e guarda a largura pedida")
+def minimo(l):
+    l.abre("a")
+    l.abre("g", args="300x200 700x300")
+    igual("g com o mínimo", l.acha("g")["box"][2] >= 700, True)
+    igual("larguras guardadas", l.larguras(), [512, 512])
+
+
+@caso("R -> Z -> R e R -> desligado -> R: ordem, larguras, grupos, foco e visualização")
+def memoria(l):
+    l.abre(*"abcdef")
+    l.cmd("column merge left")
+    l.cmd("scroll first")
+    l.cmd("scroll right")
+    l.cmd("column width 33%")
+    l.cmd("scroll right")
+    l.parado()
+    def quadro():
+        return l.ordem(), l.larguras(), l.foco(), l.area()["view"], [l.acha(n)["box"] for n in "abcdef"]
+    antes = quadro()
+    igual("ordem", antes[0], "a b c d [e f]")
+    for modo in ("zones", "off", "tiling"):
+        l.cmd("mode " + modo)
+        l.espera(lambda: "columns" not in l.area(), "sair da faixa")
+        l.parado()
+        l.cmd("mode scroll")
+        l.espera(lambda: "columns" in l.area(), "voltar à faixa")
+        l.parado()
+        igual("de volta de " + modo, quadro(), antes)
+
+
+@caso("abrir e fechar depressa: o estado fica certo")
+def depressa(l):
+    for _ in range(5):
+        for n in "abcdefgh":
+            l.janela("open " + n)
+        for n in "aceg":
+            l.janela("close " + n)
+        l.espera(lambda: l.ordem().split() == list("bdfh"), "quatro janelas")
+        for n in "bdfh":
+            l.janela("close " + n)
+        l.espera(lambda: l.ordem() == "", "nenhuma")
+    verdade("wlmaker de pé", l.vivo())
+
+
+@caso("comandos no meio da animação: valem na hora")
+def interrompe(l):
+    l.abre(*"abcdef")
+    for _ in range(6):
+        for op in ("scroll left", "scroll left", "scroll right", "scroll first", "scroll last"):
+            l.cmd(op)
+    igual("foco", l.foco(), "f")
+    l.parado()
+    igual("f no lugar", l.acha("f")["box"], [512, 0, 512, 704])
+
+
+@caso("configuração: aplicada na hora; a inválida é recusada com o motivo")
+def configuracao(l):
+    l.abre(*"ab")
+    l.escreve_conf(CONF.replace("Gap=0\nOuterGap=0\n", "Gap=10\nOuterGap=20\n"))
+    l.cmd("reload")
+    l.parado()
+    igual("folgas", (l.acha("a")["box"][0], l.acha("a")["box"][1]), (20, 20))
+    certo = l.acha("a")["box"]
+    l.escreve_conf(CONF + "CenterFocused=talvez\n")
+    l.cmd("reload")
+    l.parado()
+    verdade("motivo: " + str(l.estado()["config_error"]), "CenterFocused" in (l.estado()["config_error"] or ""))
+    igual("a anterior continua", l.acha("a")["box"], certo)
+    l.escreve_conf(CONF)
+    l.cmd("reload")
+    l.parado()
+    igual("consertada", (l.estado()["config_error"], l.acha("a")["box"][0]), (None, 0))
+
+
+@caso("clique só na parte visível da coluna; fora dela, nada")
+def cliques(l):
+    l.abre(*"abc")
+    l.cmd("column width 67%")
+    l.parado()
+    igual("foco", l.foco(), "c")
+    l.xdotool("mousemove", 20, 300, "click", 1)
+    l.espera(lambda: l.foco() == "b", "foco em b")
+    l.parado()
+    b = l.acha("b")["box"]
+    verdade(f"b inteira na tela ({b})", b[0] >= 0 and b[0] + b[2] <= 1024)
+
+
+@caso("arrastar: solta entre duas colunas, e dentro de uma")
+def arrasta(l):
+    l.abre(*"abc")
+    l.cmd("scroll first")
+    l.parado()
+    l.arrasta((200, 12), (1000, 300))
+    igual("a à direita de b", l.ordem(), "b a c")
+    igual("foco segue em a", l.foco(), "a")
+    igual("larguras", l.larguras(), [512] * 3)
+    l.cmd("scroll first")
+    l.parado()
+    l.arrasta((l.acha("a")["box"][0] + 200, 12), (l.acha("b")["box"][0] + 256, 600))
+    igual("a embaixo de b", l.ordem(), "[b a] c")
+
+
+@caso("arrastar até a borda: a faixa rola sozinha")
+def borda(l):
+    l.abre(*"abcdef")
+    l.cmd("scroll first")
+    l.parado()
+    l.xdotool("mousemove", 200, 12, "mousedown", 1, "mousemove", 600, 300, "mousemove", 1021, 300)
+    l.espera(lambda: l.area()["view"] > 1000, "a faixa rolar")
+    l.xdotool("mousemove", 600, 300)
+    parada = l.espera(lambda: l.area()["view"], "view")
+    time.sleep(0.3)
+    igual("para ao sair da borda", l.area()["view"], parada)
+    l.xdotool("mouseup", 1)
+    l.parado()
+    verdade("a mais à direita: " + l.ordem(), l.ordem().split().index("a") >= 2)
+
+
+@caso("redimensionar com o mouse: só a coluna muda")
+def redimensiona(l):
+    l.abre(*"abc")
+    l.cmd("scroll first")
+    l.parado()
+    l.arrasta((508, 699), (612, 699))
+    w = l.larguras()
+    verdade(f"a mais larga ({w})", 590 <= w[0] <= 630)
+    igual("as outras iguais", w[1:], [512, 512])
+    igual("altura cheia", l.acha("a")["box"][3], 704)
+
+
+@caso("dois monitores: uma faixa em cada, sem invadir o vizinho", saidas=2)
+def dois_monitores(l):
+    l.abre(*"abc")
+    l.aponta(1500, 740)
+    l.cmd("column width 67%")
+    l.abre("x")
+    s = l.acha("x")["output"]
+    igual("a b c no primeiro", l.ordem(0), "a b c")
+    igual("x no segundo", (s, l.ordem(1)), ("X11-2", "x"))
+    l.cmd("focus left")
+    l.parado()
+    igual("foco no vizinho", l.foco(), "c")
+    l.cmd("scroll first")
+    l.parado()
+    b = l.acha("b")["box"]
+    verdade(f"b passa da borda ({b})", b[0] < 1024 and l.acha("c")["box"][0] + 512 > 1024)
+    px = l.imagem("X11-2")
+    igual("x inteira no segundo", (px(20, 300), px(500, 300)), (cor("x"), cor("x")))
+
+
+@caso("monitor sai e volta: as colunas mudam de monitor e voltam", saidas=2)
+def monitor_sai(l):
+    l.abre(*"ab")
+    l.aponta(1500, 740)
+    l.abre(*"xyz")
+    l.cmd("column width 67%")
+    l.parado()
+    antes = l.ordem(1), l.larguras(1)
+    igual("no segundo", antes, ("x y z", [512, 512, 686]))
+    for _ in range(3):
+        subprocess.run(["wlr-randr", "--output", "X11-2", "--off"], env=l.env, check=True)
+        l.espera(lambda: len(l.estado()["outputs"]) == 1, "sair")
+        l.parado()
+        igual("todas no que ficou", sorted(l.ordem(0).split()), list("abxyz"))
+        subprocess.run(["wlr-randr", "--output", "X11-2", "--on"], env=l.env, check=True)
+        l.espera(lambda: len(l.estado()["outputs"]) == 2, "voltar")
+        l.parado()
+        igual("de volta", (l.ordem(1), l.larguras(1)), antes)
+        igual("o primeiro", l.ordem(0), "a b")
+
+
+@caso("escala fracionária: colunas sem sobra nem fresta")
+def escala(l):
+    l.abre(*"abc")
+    for e in ("1.5", "1.25", "0.75", "1"):
+        subprocess.run(["wlr-randr", "--output", "X11-1", "--scale", e], env=l.env, check=True)
+        l.parado()
+        area = l.estado()["outputs"][0]["area"]
+        b, c = l.acha("b")["box"], l.acha("c")["box"]
+        igual("b encosta em c, escala " + e, b[0] + b[2], c[0])
+        igual("c vai até a borda, escala " + e, c[0] + c[2], area[2])
+        igual("altura, escala " + e, c[3], area[3])
+
+
+@caso("flutuar e voltar: sai da faixa e fica por cima; volta à coluna ao lado")
+def flutua(l):
+    l.abre(*"abc")
+    l.cmd("float")
+    l.parado()
+    igual("fora da faixa", l.ordem(), "a b")
+    igual("com o foco", l.foco(), "c")
+    l.cmd("float")
+    l.parado()
+    igual("na faixa", l.ordem(), "a b c")
+
+
+@caso("menu de uma janela: passa por cima da coluna vizinha")
+def menu(l):
+    l.abre(*"ab")
+    antes = l.imagem()(600, 330)
+    l.aponta(480, 300, "click", 3)
+    l.espera(lambda: l.imagem()(600, 330) != antes, "menu por cima de b")
+
+
+def falta():
+    if not WLMAKER:
+        return "sem wlmaker"
+    with open(WLMAKER, "rb") as f:
+        if b"wmake-zones/wmake-zones.conf" not in f.read():
+            return "wlmaker sem as zonas"
+    for p in ("Xvfb", "xdotool", "grim", "wlr-randr"):
+        if not shutil.which(p):
+            return "sem " + p
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+    except (ImportError, ValueError):
+        return "sem python3-gobject e GTK 3"
+    return None
+
+
+def main():
+    if f := falta():
+        print("1..0 # SKIP " + f)
+        return 0
+    casos = [c for c in CASOS if not sys.argv[1:] or c[0] in sys.argv[1:]]
+    print("TAP version 13\n1..%d" % len(casos), flush=True)
+    falhas = 0
+    for n, (nome, titulo, args, f) in enumerate(casos, 1):
+        erro = None
+        lab = None
+        try:
+            lab = Lab(**args)
+            f(lab)
+        except (Falha, OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as e:
+            erro = f"{type(e).__name__}: {e}"
+        finally:
+            if lab:
+                try:
+                    lab.fim()
+                except Falha as e:
+                    erro = f"{erro or ''}\n{e}"
+        falhas += erro is not None
+        print(f"{'not ok' if erro else 'ok'} {n} - {nome}: {titulo}", flush=True)
+        for linha in (erro or "").splitlines():
+            print("#   " + linha, flush=True)
+    return int(falhas > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
