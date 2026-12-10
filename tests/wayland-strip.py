@@ -1428,8 +1428,11 @@ def falta():
     if not WLMAKER:
         return "sem wlmaker"
     with open(WLMAKER, "rb") as f:
-        if b"wmake-zones/wmake-zones.conf" not in f.read():
-            return "wlmaker sem as zonas"
+        binario = f.read()
+    if b"wmake-zones/wmake-zones.conf" not in binario:
+        return "wlmaker sem as zonas"
+    if b',"outputs":[' not in binario:
+        return "wlmaker sem a faixa contínua"
     for p in ("Xvfb", "xdotool", "grim", "wlr-randr"):
         if not shutil.which(p):
             return "sem " + p
