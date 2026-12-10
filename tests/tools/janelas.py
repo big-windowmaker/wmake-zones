@@ -4,6 +4,7 @@
 #   open NOME [LxA [MÍNIMO_LxA]]    janela (fundo numa cor própria do nome)
 #   fixed NOME LxA                  janela de tamanho fixo
 #   dialog NOME PAI                 diálogo modal de PAI
+#   title NOME TÍTULO               outro título
 #   close|maximize|unmaximize|fullscreen|unfullscreen|minimize NOME
 #
 # O botão direito abre um menu de 200 px. Para cada comando, "ok" na saída. O app_id é "wmake-zones-teste".
@@ -57,6 +58,8 @@ def comando(linha):
         w.set_transient_for(janelas[args[1]])
         w.set_modal(True)
         w.show_all()
+    elif op == "title":
+        janelas[args[0]].set_title(" ".join(args[1:]))
     elif op == "close":
         janelas[args[0]].destroy()
     elif op == "minimize":

@@ -74,8 +74,9 @@ class Lab:
         self.log = open(self.tmp + "/wlmaker.log", "w+")
         with open(self.tmp + "/State.plist", "w") as f:
             f.write(ESTADO)
-        self.wlmaker = self.roda([WLMAKER, "--state_file", self.tmp + "/State.plist"], env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
-                                                    WLR_X11_OUTPUTS=str(saidas)), log=self.log)
+        self.wlmaker = self.roda([WLMAKER, "--log_to_stderr", "--state_file", self.tmp + "/State.plist"],
+                                 env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
+                                          WLR_X11_OUTPUTS=str(saidas)), log=self.log)
         self.sock = self.espera(lambda: next(iter(glob.glob(self.tmp + "/run/wmake-zones/*.sock")), None), "socket")
         self.env["WAYLAND_DISPLAY"] = next(
             n for n in os.listdir(self.tmp + "/run") if n.startswith("wayland-") and n[8:].isdigit())
@@ -416,6 +417,86 @@ def grupo(l):
     igual("foco segue em c", l.foco(), "c")
 
 
+@caso("abas: uma à vista, barra com os títulos; clique, roda, arraste e teclado trocam")
+def abas(l):
+    l.abre(*"abcx")
+    l.cmd("scroll left")
+    l.cmd("column merge left")
+    l.cmd("scroll left")
+    l.cmd("scroll left")
+    l.cmd("scroll right")
+    l.parado()
+    igual("grupo", l.ordem(), "a [b c] x")
+    igual("sem abas, duas alturas", [l.acha(n)["box"][3] for n in "bc"], [352, 352])
+    largura = l.larguras()[1]
+    l.cmd("scroll down")
+    l.cmd("column tabbed on")
+    l.parado()
+    igual("em abas, com o foco e a largura de antes", (l.ordem(), l.foco(), l.larguras()[1]), ("a <b c> x", "c", largura))
+    c = l.acha("c")["box"]
+    igual("a aba ocupa a coluna toda", c[3], 704)
+    verdade("b atrás", not l.acha("b")["visible"])
+    meio = c[0] + 256
+    igual("cor de c", l.imagem()(meio, 300), cor("c"))
+    l.aponta(c[0] + 100, 10, "click", 1)
+    l.espera(lambda: l.foco() == "b", "clique na aba b")
+    l.parado()
+    igual("cor de b, do mesmo tamanho", (l.imagem()(meio, 300), l.acha("b")["box"]), (cor("b"), c))
+    l.aponta(c[0] + 100, 10, "click", 5)
+    l.espera(lambda: l.foco() == "c", "roda na barra")
+    l.cmd("scroll up")
+    l.espera(lambda: l.foco() == "b", "para cima")
+    l.parado()
+    l.arrasta((c[0] + 100, 10), (c[0] + 400, 10))
+    igual("aba arrastada", (l.ordem(), l.foco()), ("a <c b> x", "b"))
+    l.janela("title c Planilha de novembro")
+    l.parado()
+    igual("o título acompanha", l.ordem(), "a <Planilha de novembro b> x")
+    l.janela("title c c")
+    l.cmd("column split")
+    l.parado()
+    igual("separar a aba", (l.ordem(), l.foco()), ("a <c> b x", "b"))
+    igual("sem barra, altura cheia", l.acha("b")["box"][3], 704)
+    l.cmd("column merge left")
+    l.parado()
+    igual("a coluna continua em abas", l.ordem(), "a <c b> x")
+    l.abre("y")
+    igual("janela nova: coluna ao lado", l.ordem(), "a <c b> y x")
+    l.cmd("scroll left")
+    l.cmd("column tabbed off")
+    l.parado()
+    igual("de volta a empilhadas", (l.ordem(), l.foco()), ("a [c b] y x", "b"))
+    igual("duas alturas", [l.acha(n)["box"][3] for n in "bc"], [352, 352])
+
+
+@caso("abas: tela cheia, fechar a ativa, outro modo e volta")
+def abas_estados(l):
+    l.abre(*"abc")
+    l.cmd("column merge left")
+    l.cmd("column tabbed on")
+    l.parado()
+    caixa = l.acha("c")["box"]
+    l.janela("fullscreen c")
+    l.espera(lambda: l.acha("c")["fullscreen"], "tela cheia")
+    l.parado()
+    igual("sem barra na tela cheia", l.imagem()(caixa[0] + 10, 5), cor("c"))
+    l.janela("unfullscreen c")
+    l.espera(lambda: not l.acha("c")["fullscreen"], "sair")
+    l.parado()
+    igual("a caixa de antes", l.acha("c")["box"], caixa)
+    l.cmd("mode zones")
+    l.espera(lambda: "columns" not in l.area(), "zonas")
+    l.parado()
+    l.cmd("mode scroll")
+    l.espera(lambda: "columns" in l.area(), "faixa")
+    l.parado()
+    igual("as abas voltam", (l.ordem(), l.foco(), l.acha("c")["box"]), ("a <b c>", "c", caixa))
+    l.janela("close c")
+    l.espera(lambda: not l.acha("c"), "fechar")
+    l.parado()
+    igual("fica a outra, sem barra", (l.foco(), l.acha("b")["box"]), ("b", caixa))
+
+
 @caso("larguras: predefinidas, fixa, relativa, cheia e expandida")
 def larguras(l):
     l.abre(*"ab")
@@ -549,7 +630,8 @@ def depressa(l):
             l.janela("open " + n)
         for n in "aceg":
             l.janela("close " + n)
-        l.espera(lambda: l.ordem().split() == list("bdfh"), "quatro janelas")
+        # O GTK mapeia as janelas na ordem que quiser.
+        l.espera(lambda: sorted(l.ordem().split()) == list("bdfh"), "quatro janelas")
         for n in "bdfh":
             l.janela("close " + n)
         l.espera(lambda: l.ordem() == "", "nenhuma")
