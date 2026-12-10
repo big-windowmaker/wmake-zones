@@ -119,22 +119,22 @@ msgstr ""
 
 #: src/x11/wzx-dockapp.c:156 src/x11/wzx-dockapp.c:674
 #: src/x11/wzx-dockapp.c:751 src/x11/wzx-dockapp.c:769
-#: src/prefs/wzp-main.c:1338
+#: src/prefs/wzp-main.c:1387
 msgid "Scrolling"
 msgstr ""
 
 #: src/x11/wzx-dockapp.c:156 src/x11/wzx-dockapp.c:768
-#: src/prefs/wzp-main.c:1127 src/prefs/wzp-main.c:1338
+#: src/prefs/wzp-main.c:1176 src/prefs/wzp-main.c:1387
 msgid "Tiling"
 msgstr ""
 
 #: src/x11/wzx-dockapp.c:156 src/x11/wzx-dockapp.c:767 src/prefs/wzp-main.c:451
-#: src/prefs/wzp-main.c:1337
+#: src/prefs/wzp-main.c:1386
 msgid "Zones"
 msgstr ""
 
 #: src/x11/wzx-dockapp.c:157 src/x11/wzx-dockapp.c:770 src/prefs/wzp-main.c:307
-#: src/prefs/wzp-main.c:578
+#: src/prefs/wzp-main.c:627
 msgid "Off"
 msgstr ""
 
@@ -676,368 +676,440 @@ msgstr ""
 msgid "Columns that do not fill the screen:"
 msgstr ""
 
-#: src/prefs/wzp-main.c:560
+#: src/prefs/wzp-main.c:562
+msgid "Only as far as needed"
+msgstr ""
+
+#: src/prefs/wzp-main.c:563
+msgid "Centered when it does not fit beside the previous one"
+msgstr ""
+
+#: src/prefs/wzp-main.c:564
+msgid "Always centered"
+msgstr ""
+
+#: src/prefs/wzp-main.c:567
+msgid "Scrolling to the active column:"
+msgstr ""
+
+#: src/prefs/wzp-main.c:570
+msgid "None"
+msgstr ""
+
+#: src/prefs/wzp-main.c:570
+msgid "Short"
+msgstr ""
+
+#: src/prefs/wzp-main.c:571
+msgid "Balanced"
+msgstr ""
+
+#: src/prefs/wzp-main.c:571
+msgid "Smooth"
+msgstr ""
+
+#: src/prefs/wzp-main.c:581
+msgid "Animations:"
+msgstr ""
+
+#: src/prefs/wzp-main.c:583
+msgid "Fingers on the touchpad:"
+msgstr ""
+
+#: src/prefs/wzp-main.c:586
+msgid "Swipe on the touchpad to scroll and change workspaces"
+msgstr ""
+
+#: src/prefs/wzp-main.c:590
+msgid "Natural direction: the strip follows the fingers"
+msgstr ""
+
+#: src/prefs/wzp-main.c:594
+msgid "Scroll when a window is dragged to the screen edge"
+msgstr ""
+
+#: src/prefs/wzp-main.c:598
+msgid "Keep one empty workspace at the end"
+msgstr ""
+
+#: src/prefs/wzp-main.c:599
+msgid "Workspaces are added and removed as windows need them"
+msgstr ""
+
+#: src/prefs/wzp-main.c:602
+msgid "Overview of all workspaces"
+msgstr ""
+
+#: src/prefs/wzp-main.c:605
+msgid "Open the overview from the top left corner"
+msgstr ""
+
+#: src/prefs/wzp-main.c:608
+msgid "Wayland session"
+msgstr ""
+
+#: src/prefs/wzp-main.c:609
 msgid ""
 "Windows become columns of a strip wider than the screen; opening one adds a "
-"column next to the active one without resizing the others. Only whole "
+"column next to the active one without resizing the others. On X11 only whole "
 "columns are shown; the others wait beside the screen, and focusing one "
 "scrolls to it. Super+Alt+arrows change the focus, Super+Shift+arrows move "
 "the column, Super+Ctrl+= and Super+Ctrl+- change its width, Super+Ctrl+Home/"
 "End go to the first or last column."
 msgstr ""
 
-#: src/prefs/wzp-main.c:578 src/prefs/wzp-main.c:617
+#: src/prefs/wzp-main.c:627 src/prefs/wzp-main.c:666
 msgid "(same as general)"
 msgstr ""
 
-#: src/prefs/wzp-main.c:578
+#: src/prefs/wzp-main.c:627
 msgid "On"
 msgstr ""
 
-#: src/prefs/wzp-main.c:609
+#: src/prefs/wzp-main.c:658
 msgid "Zone layout:"
 msgstr ""
 
-#: src/prefs/wzp-main.c:611
+#: src/prefs/wzp-main.c:660
 msgid "Auto Tiling:"
 msgstr ""
 
-#: src/prefs/wzp-main.c:614
+#: src/prefs/wzp-main.c:663
 msgid "Tiling algorithm:"
 msgstr ""
 
-#: src/prefs/wzp-main.c:633
+#: src/prefs/wzp-main.c:682
 msgid "Monitor:"
 msgstr ""
 
-#: src/prefs/wzp-main.c:635
+#: src/prefs/wzp-main.c:684
 msgid "All monitors"
 msgstr ""
 
-#: src/prefs/wzp-main.c:661
+#: src/prefs/wzp-main.c:710
 msgid "Workspace (0 = all):"
 msgstr ""
 
-#: src/prefs/wzp-main.c:666
+#: src/prefs/wzp-main.c:715
 msgid "Settings for a monitor or workspace"
 msgstr ""
 
-#: src/prefs/wzp-main.c:671
+#: src/prefs/wzp-main.c:720
 msgid ""
 "A monitor or workspace without its own settings follows the general ones. "
 "When a monitor is unplugged, its windows are arranged again on the remaining "
 "monitors."
 msgstr ""
 
-#: src/prefs/wzp-main.c:703
+#: src/prefs/wzp-main.c:752
 msgid "Highlight colour:"
 msgstr ""
 
-#: src/prefs/wzp-main.c:709
+#: src/prefs/wzp-main.c:758
 msgid "Use the _theme colour"
 msgstr ""
 
-#: src/prefs/wzp-main.c:712
+#: src/prefs/wzp-main.c:761
 msgid "Zone opacity (%):"
 msgstr ""
 
-#: src/prefs/wzp-main.c:714
+#: src/prefs/wzp-main.c:763
 msgid "Zone overlay"
 msgstr ""
 
-#: src/prefs/wzp-main.c:715
+#: src/prefs/wzp-main.c:764
 msgid ""
 "The overlay, the Dock tile and the menus follow the active Window Maker "
 "theme (big-wm-theme light or dark). Translucency needs a compositor (picom); "
 "without one the zones are drawn as outlines with a striped target."
 msgstr ""
 
-#: src/prefs/wzp-main.c:726
+#: src/prefs/wzp-main.c:775
 msgid "Choose a zone with the keyboard"
 msgstr ""
 
-#: src/prefs/wzp-main.c:727
+#: src/prefs/wzp-main.c:776
 msgid "Turn Zones on or off"
 msgstr ""
 
-#: src/prefs/wzp-main.c:728
+#: src/prefs/wzp-main.c:777
 msgid "Turn Auto Tiling on or off"
 msgstr ""
 
-#: src/prefs/wzp-main.c:729
+#: src/prefs/wzp-main.c:778
 msgid "Open the zone editor"
 msgstr ""
 
-#: src/prefs/wzp-main.c:730
+#: src/prefs/wzp-main.c:779
 msgid "Next layout"
 msgstr ""
 
-#: src/prefs/wzp-main.c:731
+#: src/prefs/wzp-main.c:780
 msgid "Move window to the zone on the left"
 msgstr ""
 
-#: src/prefs/wzp-main.c:732
+#: src/prefs/wzp-main.c:781
 msgid "Move window to the zone on the right"
 msgstr ""
 
-#: src/prefs/wzp-main.c:733
+#: src/prefs/wzp-main.c:782
 msgid "Move window to the zone above"
 msgstr ""
 
-#: src/prefs/wzp-main.c:734
+#: src/prefs/wzp-main.c:783
 msgid "Move window to the zone below"
 msgstr ""
 
-#: src/prefs/wzp-main.c:735
+#: src/prefs/wzp-main.c:784
 msgid "Focus the window on the left"
 msgstr ""
 
-#: src/prefs/wzp-main.c:736
+#: src/prefs/wzp-main.c:785
 msgid "Focus the window on the right"
 msgstr ""
 
-#: src/prefs/wzp-main.c:737
+#: src/prefs/wzp-main.c:786
 msgid "Focus the window above"
 msgstr ""
 
-#: src/prefs/wzp-main.c:738
+#: src/prefs/wzp-main.c:787
 msgid "Focus the window below"
 msgstr ""
 
-#: src/prefs/wzp-main.c:739
+#: src/prefs/wzp-main.c:788
 msgid "Swap with the window on the left"
 msgstr ""
 
-#: src/prefs/wzp-main.c:740
+#: src/prefs/wzp-main.c:789
 msgid "Swap with the window on the right"
 msgstr ""
 
-#: src/prefs/wzp-main.c:741
+#: src/prefs/wzp-main.c:790
 msgid "Swap with the window above"
 msgstr ""
 
-#: src/prefs/wzp-main.c:742
+#: src/prefs/wzp-main.c:791
 msgid "Swap with the window below"
 msgstr ""
 
-#: src/prefs/wzp-main.c:743
+#: src/prefs/wzp-main.c:792
 msgid "Restore the previous size and position"
 msgstr ""
 
-#: src/prefs/wzp-main.c:744
+#: src/prefs/wzp-main.c:793
 msgid "Float or tile the window"
 msgstr ""
 
-#: src/prefs/wzp-main.c:745
+#: src/prefs/wzp-main.c:794
 msgid "Make it the main window"
 msgstr ""
 
-#: src/prefs/wzp-main.c:746
+#: src/prefs/wzp-main.c:795
 msgid "Grow the main area"
 msgstr ""
 
-#: src/prefs/wzp-main.c:747
+#: src/prefs/wzp-main.c:796
 msgid "Shrink the main area"
 msgstr ""
 
-#: src/prefs/wzp-main.c:748
+#: src/prefs/wzp-main.c:797
 msgid "Undo the last arrangement"
 msgstr ""
 
-#: src/prefs/wzp-main.c:749
+#: src/prefs/wzp-main.c:798
 msgid "Redo the arrangement"
 msgstr ""
 
-#: src/prefs/wzp-main.c:750
+#: src/prefs/wzp-main.c:799
 msgid "Switch to Zones"
 msgstr ""
 
-#: src/prefs/wzp-main.c:751
+#: src/prefs/wzp-main.c:800
 msgid "Switch to Tiling"
 msgstr ""
 
-#: src/prefs/wzp-main.c:752
+#: src/prefs/wzp-main.c:801
 msgid "Switch to Scrolling"
 msgstr ""
 
-#: src/prefs/wzp-main.c:753
+#: src/prefs/wzp-main.c:802
 msgid "Scrolling: first column"
 msgstr ""
 
-#: src/prefs/wzp-main.c:754
+#: src/prefs/wzp-main.c:803
 msgid "Scrolling: last column"
 msgstr ""
 
-#: src/prefs/wzp-main.c:755
+#: src/prefs/wzp-main.c:804
 msgid "Scrolling: center the column"
 msgstr ""
 
-#: src/prefs/wzp-main.c:756
+#: src/prefs/wzp-main.c:805
 msgid "Scrolling: join the column on the left"
 msgstr ""
 
-#: src/prefs/wzp-main.c:757
+#: src/prefs/wzp-main.c:806
 msgid "Scrolling: take the window out of the column"
 msgstr ""
 
-#: src/prefs/wzp-main.c:819
+#: src/prefs/wzp-main.c:868
 msgid "in use by another program"
 msgstr ""
 
-#: src/prefs/wzp-main.c:840 src/prefs/wzp-main.c:1175
+#: src/prefs/wzp-main.c:889 src/prefs/wzp-main.c:1224
 msgid "Action"
 msgstr ""
 
-#: src/prefs/wzp-main.c:845
+#: src/prefs/wzp-main.c:894
 msgid "Shortcut"
 msgstr ""
 
-#: src/prefs/wzp-main.c:847
+#: src/prefs/wzp-main.c:896
 msgid "Change"
 msgstr ""
 
-#: src/prefs/wzp-main.c:852
+#: src/prefs/wzp-main.c:901
 msgid "Conflict"
 msgstr ""
 
-#: src/prefs/wzp-main.c:860
+#: src/prefs/wzp-main.c:909
 msgid "Click \"Change\" and press the new combination; Backspace clears it."
 msgstr ""
 
-#: src/prefs/wzp-main.c:862
+#: src/prefs/wzp-main.c:911
 msgid "Restore _defaults"
 msgstr ""
 
-#: src/prefs/wzp-main.c:866
+#: src/prefs/wzp-main.c:915
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/prefs/wzp-main.c:874
+#: src/prefs/wzp-main.c:923
 msgid "Always floating"
 msgstr ""
 
-#: src/prefs/wzp-main.c:874
+#: src/prefs/wzp-main.c:923
 msgid "Tile"
 msgstr ""
 
-#: src/prefs/wzp-main.c:875
+#: src/prefs/wzp-main.c:924
 msgid "Put in zone"
 msgstr ""
 
-#: src/prefs/wzp-main.c:875
+#: src/prefs/wzp-main.c:924
 msgid "Ignore"
 msgstr ""
 
-#: src/prefs/wzp-main.c:967
+#: src/prefs/wzp-main.c:1016
 msgid "The service is not running; type the class by hand."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1037
+#: src/prefs/wzp-main.c:1086
 msgid "Tiled"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1038
+#: src/prefs/wzp-main.c:1087
 msgid "Rule: ignore"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1039
+#: src/prefs/wzp-main.c:1088
 msgid "Special type (dialog, utility, menu)"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1040
+#: src/prefs/wzp-main.c:1089
 msgid "Dialog"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1041
+#: src/prefs/wzp-main.c:1090
 msgid "Fixed size"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1042
+#: src/prefs/wzp-main.c:1091
 msgid "Full screen"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1043
+#: src/prefs/wzp-main.c:1092
 msgid "Minimized or shaded"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1044
+#: src/prefs/wzp-main.c:1093
 msgid "Minimized"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1045
+#: src/prefs/wzp-main.c:1094
 msgid "Child window (transient)"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1046
+#: src/prefs/wzp-main.c:1095
 msgid "Modal"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1048
+#: src/prefs/wzp-main.c:1097
 msgid "On all workspaces, always on top or not in the taskbar"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1049
+#: src/prefs/wzp-main.c:1098
 msgid "Floating by choice of the user"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1050
+#: src/prefs/wzp-main.c:1099
 msgid "Rule: floating"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1051
+#: src/prefs/wzp-main.c:1100
 msgid "On another workspace"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1052
+#: src/prefs/wzp-main.c:1101
 msgid "Tiling is off on this monitor"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1053
+#: src/prefs/wzp-main.c:1102
 msgid "Tiling is off, or waiting"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1054
+#: src/prefs/wzp-main.c:1103
 msgid "Waiting"
 msgstr ""
 
 #. TRANSLATORS: the window's minimum size and the size of its cell, in pixels.
-#: src/prefs/wzp-main.c:1059
+#: src/prefs/wzp-main.c:1108
 #, c-format
 msgid "Does not fit: minimum %d×%d, cell %d×%d"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1061
+#: src/prefs/wzp-main.c:1110
 #, c-format
 msgid "Fixed size (%d×%d)"
 msgstr ""
 
 #. TRANSLATORS: appended to a reason; the window's minimum size in pixels.
-#: src/prefs/wzp-main.c:1069
+#: src/prefs/wzp-main.c:1118
 #, c-format
 msgid " (minimum %d×%d)"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1089
+#: src/prefs/wzp-main.c:1138
 msgid "The service is not running."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1127 src/prefs/wzp-main.c:1163
+#: src/prefs/wzp-main.c:1176 src/prefs/wzp-main.c:1212
 msgid "Window class"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1127
+#: src/prefs/wzp-main.c:1176
 msgid "Title"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1142 src/prefs/wzp-main.c:1310
+#: src/prefs/wzp-main.c:1191 src/prefs/wzp-main.c:1359
 msgid "_Refresh"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1144
+#: src/prefs/wzp-main.c:1193
 msgid "Always _float this application"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1149
+#: src/prefs/wzp-main.c:1198
 msgid ""
 "A window whose minimum size is larger than its cell floats instead of "
 "overlapping the others (GTK4 and libadwaita applications often ask for large "
@@ -1045,160 +1117,160 @@ msgid ""
 "the tiling."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1154
+#: src/prefs/wzp-main.c:1203
 msgid "Application compatibility"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1164
+#: src/prefs/wzp-main.c:1213
 msgid "Title contains"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1176
+#: src/prefs/wzp-main.c:1225
 msgid "Zone"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1184
+#: src/prefs/wzp-main.c:1233
 msgid "_Add"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1186
+#: src/prefs/wzp-main.c:1235
 msgid "From an _open window..."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1188
+#: src/prefs/wzp-main.c:1237
 msgid "_Remove"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1195
+#: src/prefs/wzp-main.c:1244
 msgid "Apply the rules (uncheck to suspend them for now)"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1198
+#: src/prefs/wzp-main.c:1247
 msgid "Per-application rules"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1200
+#: src/prefs/wzp-main.c:1249
 msgid ""
 "Windows are matched by their class (WM_CLASS on X11, app_id on Wayland), not "
 "by the title, which changes. What you do by hand wins over a rule until the "
 "window is closed."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1216
+#: src/prefs/wzp-main.c:1265
 msgid "Configuration file"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1221
+#: src/prefs/wzp-main.c:1270
 msgid "Windows and tiling"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1223
+#: src/prefs/wzp-main.c:1272
 msgid "Recent log"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1225
+#: src/prefs/wzp-main.c:1274
 msgid "The service is not running (Zones and Auto Tiling are off)."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1234
+#: src/prefs/wzp-main.c:1283
 msgid "Export settings"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1235 src/prefs/wzp-editor.c:659
+#: src/prefs/wzp-main.c:1284 src/prefs/wzp-editor.c:659
 msgid "_Export"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1253
+#: src/prefs/wzp-main.c:1302
 msgid "Import settings"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1254 src/prefs/wzp-editor.c:713
+#: src/prefs/wzp-main.c:1303 src/prefs/wzp-editor.c:713
 msgid "_Import"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1270
+#: src/prefs/wzp-main.c:1319
 msgid ""
 "Imported. The previous settings were kept as .bak; reopen this window to see "
 "them."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1284
+#: src/prefs/wzp-main.c:1333
 msgid ""
 "Turn everything off and restore the default settings? The current file is "
 "kept as wmake-zones.conf.bak."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1291
+#: src/prefs/wzp-main.c:1340
 msgid "Defaults restored; reopen this window."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1313
+#: src/prefs/wzp-main.c:1362
 msgid "_Export settings..."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1316
+#: src/prefs/wzp-main.c:1365
 msgid "_Import settings..."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1319
+#: src/prefs/wzp-main.c:1368
 msgid "Restore _defaults..."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1323
+#: src/prefs/wzp-main.c:1372
 msgid "Diagnostics"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1337
+#: src/prefs/wzp-main.c:1386
 msgid "General"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1339
+#: src/prefs/wzp-main.c:1388
 msgid "Monitors"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1340
+#: src/prefs/wzp-main.c:1389
 msgid "Appearance"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1340
+#: src/prefs/wzp-main.c:1389
 msgid "Shortcuts"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1341
+#: src/prefs/wzp-main.c:1390
 msgid "Rules"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1341
+#: src/prefs/wzp-main.c:1390
 msgid "Advanced"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1373
+#: src/prefs/wzp-main.c:1422
 msgid ""
 "Window zones and tiling for Window Maker and wlmaker.\n"
 "Floating first, tiling when you want."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1379
+#: src/prefs/wzp-main.c:1428
 msgid "Maintainers of Big WindowMaker"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1380
+#: src/prefs/wzp-main.c:1429
 msgid "Special thanks"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1397
+#: src/prefs/wzp-main.c:1446
 msgid "wmake-zones Preferences"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1456
+#: src/prefs/wzp-main.c:1505
 msgid "Changes are applied at once."
 msgstr ""
 
-#: src/prefs/wzp-main.c:1460
+#: src/prefs/wzp-main.c:1509
 msgid "_About"
 msgstr ""
 
-#: src/prefs/wzp-main.c:1463 src/prefs/wzp-editor.c:970
+#: src/prefs/wzp-main.c:1512 src/prefs/wzp-editor.c:970
 msgid "_Close"
 msgstr ""
 

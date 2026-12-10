@@ -557,8 +557,57 @@ page_scroll(void)
     gtk_grid_attach(GTK_GRID(g2), label(_("Margin at the screen edges (px):")), 0, 1, 1, 1);
     gtk_grid_attach(GTK_GRID(g2), spin("Scroll", "OuterGap", wzp.cfg.scroll_p.gap_out, 0, 64), 1, 1, 1, 1);
     gtk_box_pack_start(GTK_BOX(box), frame(_("Spacing"), g2), FALSE, FALSE, 0);
+    const wz_scroll_live *l = &wzp.cfg.live;
+    GtkWidget *g3 = grid();
+    static const char *const centers[] = { "never",       N_("Only as far as needed"),
+                                           "on-overflow", N_("Centered when it does not fit beside the previous one"),
+                                           "always",      N_("Always centered"),
+                                           NULL };
+    static const char *const center_ids[] = { "never", "on-overflow", "always" };
+    gtk_grid_attach(GTK_GRID(g3), label(_("Scrolling to the active column:")), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("Scroll", "CenterFocused", center_ids[wzp.cfg.scroll_p.centering], centers),
+                    1, 0, 1, 1);
+    static const char *const profiles[] = { "off",      N_("None"),     "economy", N_("Short"),
+                                            "balanced", N_("Balanced"), "fluid",   N_("Smooth"),
+                                            NULL };
+    /* O arquivo guarda o perfil só como duração (wz-config.c). */
+    const char *profile = "fluid";
+    if (l->duration_ms == 0)
+        profile = "off";
+    else if (l->duration_ms <= 90)
+        profile = "economy";
+    else if (l->duration_ms <= 160)
+        profile = "balanced";
+    gtk_grid_attach(GTK_GRID(g3), label(_("Animations:")), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("ScrollAnimations", "Profile", profile, profiles), 1, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), label(_("Fingers on the touchpad:")), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), spin("ScrollGestures", "Fingers", l->fingers, 3, 5), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Swipe on the touchpad to scroll and change workspaces"), "ScrollGestures", "Enabled",
+                          l->gestures, NULL),
+                    0, 3, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Natural direction: the strip follows the fingers"), "ScrollGestures", "Natural",
+                          l->natural, NULL),
+                    0, 4, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Scroll when a window is dragged to the screen edge"), "Scroll", "EdgeScroll",
+                          l->edge_scroll, NULL),
+                    0, 5, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Keep one empty workspace at the end"), "DynamicWorkspaces", "Enabled", l->dynamic,
+                          _("Workspaces are added and removed as windows need them")),
+                    0, 6, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Overview of all workspaces"), "ScrollOverview", "Enabled", l->overview, NULL),
+                    0, 7, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Open the overview from the top left corner"), "ScrollOverview", "HotCorner",
+                          l->hot_corner, NULL),
+                    0, 8, 2, 1);
+    gtk_box_pack_start(GTK_BOX(box), frame(_("Wayland session"), g3), FALSE, FALSE, 0);
     GtkWidget *n = label(_("Windows become columns of a strip wider than the screen; opening one adds a column next to "
-                           "the active one without resizing the others. Only whole columns are shown; the others wait "
+                           "the active one without resizing the others. On X11 only whole columns are shown; the others wait "
                            "beside the screen, and focusing one scrolls to it. Super+Alt+arrows change the focus, "
                            "Super+Shift+arrows move the column, Super+Ctrl+= and Super+Ctrl+- change its width, "
                            "Super+Ctrl+Home/End go to the first or last column."));
