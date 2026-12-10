@@ -1221,6 +1221,151 @@ def arrasta_faixa(l):
     quer_areas(l, "1:6 2:0*")
 
 
+# Visão geral: na área útil de 1024x704, pela metade, a área atual fica em
+# (256, 176) com 512x352; as vizinhas, 24 px acima e abaixo.
+
+
+def na_visao(caixa, linha=0):
+    """Um ponto de uma janela da área atual (ou da linha acima, -1, ou abaixo, 1), na visão geral.
+
+    Perto da base da janela, para que a linha de cima, cortada pela tela, também o mostre."""
+    x, y, w, h = caixa
+    return 256 + (x + w // 2) // 2, 176 + 376 * linha + (y + h * 7 // 8) // 2
+
+
+def abre_visao(l):
+    l.parado()
+    igual("resposta", l.cmd("overview on"), "ok")
+    l.espera(lambda: l.estado()["overview"], "abrir")
+    l.parado()
+
+
+@caso("visão geral: as áreas uma sobre a outra, as janelas pela metade, o conteúdo ao vivo")
+def visao_geral(l):
+    l.abre("x")
+    l.cmd("workspace next")
+    l.abre(*"abc")
+    quer_areas(l, "1:1 2:3* 3:0")
+    abre_visao(l)
+    tela = l.imagem()
+    igual("a, b e c", (tela(128, 350), tela(384, 350), tela(640, 350)), (cor("a"), cor("b"), cor("c")))
+    igual("x na área de cima", tela(*na_visao(l.acha("x")["box"], -1)), cor("x"))
+    fundo = tela(900, 350)
+    verdade(f"fundo ao redor ({fundo})", fundo not in (cor("a"), cor("b"), cor("c")))
+    igual("o mesmo fundo embaixo", tela(100, 600), fundo)
+    verdade("a área vazia embaixo", tela(512, 600) != fundo)
+    verdade("a borda da área atual", tela(600, 174) != fundo)
+    l.janela("paint b z")
+    l.espera(lambda: l.imagem()(384, 350) == cor("z"), "b repintada")
+    l.xdotool("key", "Escape")
+    l.espera(lambda: not l.estado()["overview"], "fechar")
+    l.parado()
+    tela = l.imagem()
+    igual("de volta", (tela(200, 300), tela(700, 300)), (cor("z"), cor("c")))
+    igual("o comando com a Rolagem desligada", (l.cmd("mode zones"), "error" in l.cmd("overview on")),
+          ("mode=zones", True))
+
+
+@caso("visão geral: clique numa janela leva a ela; teclas andam pelas colunas e áreas")
+def visao_escolhe(l):
+    l.abre("x")
+    l.cmd("workspace next")
+    l.abre(*"abc")
+    abre_visao(l)
+    l.xdotool("mousemove", *na_visao(l.acha("x")["box"], -1), "click", 1)
+    l.espera(lambda: not l.estado()["overview"], "fechar")
+    quer_areas(l, "1:1* 2:3 3:0")
+    igual("foco", l.foco(), "x")
+    abre_visao(l)
+    l.xdotool("key", "Down", "key", "Left", "key", "Left")
+    l.espera(lambda: l.foco() == "a", "foco em a")
+    quer_areas(l, "1:1 2:3* 3:0")
+    igual("ainda aberta", l.estado()["overview"], True)
+    l.xdotool("key", "Return")
+    l.espera(lambda: not l.estado()["overview"], "fechar")
+    l.parado()
+    igual("a à vista", l.acha("a")["visible"], True)
+
+
+@caso("visão geral: arrastar janelas e colunas entre áreas, e para uma área nova")
+def visao_arrasta(l):
+    l.abre("x")
+    l.cmd("workspace next")
+    l.abre(*"abc")
+    abre_visao(l)
+    l.arrasta(na_visao(l.acha("c")["box"]), (700, 100))
+    igual("c na área 1", l.acha("c")["workspace"], 1)
+    quer_areas(l, "1:2 2:2* 3:0")
+    igual("a visão segue aberta", l.estado()["overview"], True)
+    l.parado()
+    l.arrasta(na_visao(l.acha("b")["box"]), (512, 540))
+    quer_areas(l, "1:2 2:1* 3:1 4:0")
+    igual("b na área nova", l.acha("b")["workspace"], 3)
+    l.cmd("workspace 1")
+    l.cmd("column merge")
+    l.cmd("workspace 2")
+    abre_visao(l)
+    de = na_visao(l.acha("x")["box"], -1)
+    l.xdotool("mousemove", *de, "keydown", "shift", "mousedown", 1, "mousemove", de[0] + 20, de[1] + 20,
+              "sleep", "0.1", "keyup", "shift", "mousemove", 900, 350, "sleep", "0.1", "mouseup", 1)
+    l.parado()
+    quer_areas(l, "1:3* 2:1 3:0")
+    igual("a coluna inteira veio", {l.acha(n)["workspace"] for n in "acx"}, {1})
+
+
+@caso("quatro dedos: a visão geral segue os dedos, abre e fecha", gestos=True)
+def visao_gesto(l):
+    l.abre(*"abc")
+    l.parado()
+    l.desliza(0, -100, dedos=4, solta=False)
+    l.espera(lambda: l.estado()["overview"], "abrir")
+    time.sleep(0.3)
+    tela = l.imagem()
+    verdade("pela metade do caminho", tela(1000, 350) != cor("c") and tela(700, 350) == cor("c"))
+    l.gesto("end 0 200")
+    l.espera(lambda: not l.estado()["overview"], "voltar, perto demais")
+    l.desliza(0, -250, dedos=4)
+    igual("aberta", l.estado()["overview"], True)
+    igual("c pela metade", l.imagem()(640, 350), cor("c"))
+    l.desliza(0, 250, dedos=4)
+    l.espera(lambda: not l.estado()["overview"], "fechar")
+    l.desliza(-512, 0, dedos=4)
+    igual("de lado, nada", l.estado()["overview"], False)
+
+
+@caso("visão geral: o canto superior esquerdo abre e fecha; parada não gasta",
+      conf=CONF + "[ScrollOverview]\nHotCorner=true\n")
+def visao_canto(l):
+    l.abre(*"ab")
+    l.parado()
+    l.xdotool("mousemove", 0, 0)
+    l.espera(lambda: l.estado()["overview"], "abrir")
+    l.parado()
+    with open(f"/proc/{l.wlmaker.pid}/stat") as f:
+        antes = sum(int(v) for v in f.read().split()[13:15])
+    time.sleep(3)
+    with open(f"/proc/{l.wlmaker.pid}/stat") as f:
+        depois = sum(int(v) for v in f.read().split()[13:15])
+    verdade(f"parada: {depois - antes} tiques de CPU em 3 s", depois - antes <= 1)
+    l.xdotool("mousemove", 300, 300, "mousemove", 0, 0)
+    l.espera(lambda: not l.estado()["overview"], "fechar")
+
+
+@caso("visão geral fecha com um monitor que sai e com outro modo", saidas=2)
+def visao_fecha(l):
+    l.abre(*"ab")
+    abre_visao(l)
+    subprocess.run(["wlr-randr", "--output", "X11-2", "--off"], env=l.env, check=True)
+    l.espera(lambda: len(l.estado()["outputs"]) == 1, "sair")
+    igual("fechou", l.estado()["overview"], False)
+    abre_visao(l)
+    l.cmd("mode zones")
+    l.espera(lambda: not l.estado()["overview"], "fechar ao sair da Rolagem")
+    l.parado()
+    tela = l.imagem("X11-1")
+    igual("b de volta, flutuante", tela(512, 350), cor("b"))
+
+
 def falta():
     if not WLMAKER:
         return "sem wlmaker"

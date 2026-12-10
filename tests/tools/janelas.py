@@ -5,6 +5,7 @@
 #   fixed NOME LxA                  janela de tamanho fixo
 #   dialog NOME PAI                 diálogo modal de PAI
 #   title NOME TÍTULO               outro título
+#   paint NOME OUTRO                fundo na cor de OUTRO
 #   close|maximize|unmaximize|fullscreen|unfullscreen|minimize NOME
 #
 # O botão direito abre um menu de 200 px. Um deslize no touchpad que chega à
@@ -31,7 +32,7 @@ def nova(nome, tamanho="300x200", minimo=None):
     if minimo:
         w.set_size_request(*(int(v) for v in minimo.split("x")))
     css = Gtk.CssProvider()
-    css.load_from_data(b"box { background: rgb(%d,%d,%d); }" % tuple(cor(nome)))
+    pinta(css, nome)
     caixa = Gtk.Box()
     caixa.get_style_context().add_provider(css, 800)
     w.add(caixa)
@@ -44,8 +45,13 @@ def nova(nome, tamanho="300x200", minimo=None):
     w.add_events(Gdk.EventMask.TOUCHPAD_GESTURE_MASK)
     w.connect("event", deslize, nome)
     w.connect("destroy", lambda _: janelas.pop(nome, None))
+    w.css = css
     janelas[nome] = w
     return w
+
+
+def pinta(css, nome):
+    css.load_from_data(b"box { background: rgb(%d,%d,%d); }" % tuple(cor(nome)))
 
 
 def deslize(w, e, nome):
@@ -74,6 +80,8 @@ def comando(linha):
         w.show_all()
     elif op == "title":
         janelas[args[0]].set_title(" ".join(args[1:]))
+    elif op == "paint":
+        pinta(janelas[args[0]].css, args[1])
     elif op == "close":
         janelas[args[0]].destroy()
     elif op == "minimize":
