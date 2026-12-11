@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wmake-zones\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 23:23-0300\n"
+"POT-Creation-Date: 2026-12-10 23:52-0300\n"
 "PO-Revision-Date: 2026-11-09 12:00-0300\n"
 "Last-Translator: Big WindowMaker\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -1408,6 +1408,14 @@ msgstr "_Sobre"
 #: src/prefs/wzp-main.c:1547 src/prefs/wzp-editor.c:970
 msgid "_Close"
 msgstr "_Fechar"
+
+#: src/prefs/wzp-main.c:1564
+msgid ""
+"Usage: wmake-zones-prefs [--PAGE | --editor [FILE] | --about]\n"
+"Pages:"
+msgstr ""
+"Uso: wmake-zones-prefs [--PÁGINA | --editor [ARQUIVO] | --about]\n"
+"Páginas:"
 
 #: src/prefs/wzp-editor.c:484 src/prefs/wzp-editor.c:741
 msgid "_Cancel"

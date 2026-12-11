@@ -29,7 +29,9 @@ Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
   (modo, monitor, área, layout, foco); o dockapp do wlmaker os recebe em vez
   de perguntar.
 - **Preferências**: a página da Rolagem ganha as opções que só o wlmaker
-  usa, e o leitor de tela diz o nome de cada controle, não só o valor.
+  usa, e o leitor de tela diz o nome de cada controle, não só o valor;
+  `wmake-zones-prefs --help` lista as páginas, e uma página desconhecida é
+  recusada em vez de abrir a Geral.
 - Uma chave inválida dessas seções recusa o arquivo inteiro e mantém a
   configuração anterior; o motivo aparece em `status --json`.
 

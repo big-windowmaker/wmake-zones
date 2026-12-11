@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wmake-zones\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 23:23-0300\n"
+"POT-Creation-Date: 2026-12-10 23:52-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1306,6 +1306,12 @@ msgstr ""
 
 #: src/prefs/wzp-main.c:1547 src/prefs/wzp-editor.c:970
 msgid "_Close"
+msgstr ""
+
+#: src/prefs/wzp-main.c:1564
+msgid ""
+"Usage: wmake-zones-prefs [--PAGE | --editor [FILE] | --about]\n"
+"Pages:"
 msgstr ""
 
 #: src/prefs/wzp-editor.c:484 src/prefs/wzp-editor.c:741

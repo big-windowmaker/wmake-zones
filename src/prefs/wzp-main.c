@@ -5,8 +5,8 @@
  * A seção Geral basta para o uso comum (ligar as zonas e escolher o layout);
  * o resto fica nas outras seções.
  *
- *   wmake-zones-prefs [--general|--zones|--tiling|--monitors|--appearance|
- *                      --keys|--rules|--advanced|--editor|--about]
+ *   wmake-zones-prefs [--general|--zones|--tiling|--scroll|--monitors|
+ *                      --appearance|--keys|--rules|--advanced|--editor|--about]
  */
 #define _GNU_SOURCE
 #include "wzp.h"
@@ -1558,6 +1558,24 @@ build(const char *first)
             on_section(GTK_TOGGLE_BUTTON(sel), GINT_TO_POINTER((int)i));
 }
 
+static void
+usage(FILE *to)
+{
+    fputs(_("Usage: wmake-zones-prefs [--PAGE | --editor [FILE] | --about]\nPages:"), to);
+    for (size_t i = 0; i < G_N_ELEMENTS(sections); i++)
+        fprintf(to, " %s", sections[i].id);
+    fputc('\n', to);
+}
+
+static int
+is_page(const char *id)
+{
+    for (size_t i = 0; i < G_N_ELEMENTS(sections); i++)
+        if (!strcmp(id, sections[i].id))
+            return 1;
+    return 0;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1567,6 +1585,12 @@ main(int argc, char **argv)
     bind_textdomain_codeset("wmake-zones", "UTF-8");
     textdomain("wmake-zones");
 #endif
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
+            usage(stdout);
+            return 0;
+        }
+    }
     gtk_init(&argc, &argv);
     wzp.path = wz_config_path();
     wz_config_defaults(&wzp.cfg);
@@ -1584,8 +1608,11 @@ main(int argc, char **argv)
             about(NULL);
             return 0;
         }
-        if (!strncmp(argv[i], "--", 2))
-            first = argv[i] + 2;
+        if (strncmp(argv[i], "--", 2) || !is_page(argv[i] + 2)) {
+            usage(stderr);
+            return 2;
+        }
+        first = argv[i] + 2;
     }
     build(first);
     gtk_main();
