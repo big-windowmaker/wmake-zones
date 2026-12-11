@@ -126,6 +126,28 @@ label(const char *t)
     return l;
 }
 
+/* Um rótulo na primeira coluna de uma grade dá nome ao controle ao lado, para o leitor de tela. */
+static void
+name_controls(GtkWidget *w, gpointer unused)
+{
+    (void)unused;
+    if (GTK_IS_GRID(w)) {
+        GList *kids = gtk_container_get_children(GTK_CONTAINER(w));
+        for (GList *k = kids; k; k = k->next) {
+            int col, row;
+            gtk_container_child_get(GTK_CONTAINER(w), k->data, "left-attach", &col, "top-attach", &row, NULL);
+            GtkWidget *control = gtk_grid_get_child_at(GTK_GRID(w), 1, row);
+            if (col == 0 && GTK_IS_LABEL(k->data) && control && !GTK_IS_LABEL(control)) {
+                gtk_label_set_mnemonic_widget(GTK_LABEL(k->data), control);
+                atk_object_set_name(gtk_widget_get_accessible(control), gtk_label_get_text(GTK_LABEL(k->data)));
+            }
+        }
+        g_list_free(kids);
+    }
+    if (GTK_IS_CONTAINER(w))
+        gtk_container_foreach(GTK_CONTAINER(w), name_controls, NULL);
+}
+
 typedef struct {
     const char *section, *key;
 } keyref;
@@ -1492,6 +1514,7 @@ build(const char *first)
         g_signal_connect(b, "toggled", G_CALLBACK(on_section), GINT_TO_POINTER((int)i));
         gtk_box_pack_start(GTK_BOX(strip), b, FALSE, FALSE, 0);
         GtkWidget *page = sections[i].build();
+        name_controls(page, NULL);
         gtk_container_set_border_width(GTK_CONTAINER(page), 4);
         /* Rolagem vertical: a página mais alta pedia 883 linhas e a janela
          * não cabia numa tela de 768. */
