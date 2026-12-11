@@ -41,8 +41,9 @@ completo fica em `/usr/share/doc/wmake-zones/wmake-zones.conf.example`.
 | | `Align` | left | colunas que não enchem a tela: `left` ou `center` |
 | | `Gap`, `OuterGap` | 6, 6 | |
 | | `CenterFocused` | never | só no wlmaker: `never` (rola o mínimo), `on-overflow` (centraliza quando a coluna não cabe ao lado da anterior), `always` |
+| | `Monitors` | separate | só no wlmaker, com vários monitores: `separate` (uma faixa em cada, que rola sozinha) ou `joined` (uma faixa só: as colunas seguem inteiras de um monitor para o outro, as áreas de trabalho trocam em todos de uma vez, e só nas pontas fica coluna fora de vista; `CenterFocused` não se aplica) |
 | | `EdgeScroll` | true | só no wlmaker: arrastar uma janela até a borda rola a faixa |
-| DynamicWorkspaces | `Enabled` | true | wlmaker, Rolagem: sempre uma área vazia no fim de cada monitor; a que esvazia some, salvo a nomeada e a que está à vista |
+| DynamicWorkspaces | `Enabled` | true | wlmaker, Rolagem: sempre uma área vazia no fim de cada monitor (de todos, com `Monitors=joined`); a que esvazia some, salvo a nomeada e a que está à vista |
 | ScrollGestures | `Enabled` | true | deslizes do touchpad no wlmaker |
 | | `Fingers` | 3 | 3–5: para o lado rola a faixa, para cima e para baixo troca de área |
 | | `OverviewFingers` | 4 | 3–5: abre e fecha a visão geral |

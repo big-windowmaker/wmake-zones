@@ -37,12 +37,27 @@ Width=50
 Gap=0
 OuterGap=0
 """
+JUNTOS = CONF.replace("[Scroll]\n", "[Scroll]\nMonitors=joined\n")
 FIXAS = CONF + "[DynamicWorkspaces]\nEnabled=false\n"
 
 # Como o Big WindowMaker: quatro áreas sem nome além do número.
 ESTADO = """{
   Clip = { Output = { Name = "*"; }; Edge = BOTTOM; Anchor = RIGHT; };
   Workspaces = ( { Name = "1"; }, { Name = "2"; }, { Name = "3"; }, { Name = "4"; } );
+}"""
+
+# Todas as janelas com a moldura do wlmaker, como no Big WindowMaker.
+MOLDURA = """{
+  Keyboard = {
+    XkbRMLVO = { Rules = "evdev"; Model = "pc105"; Layout = "us"; Variant = ""; Options = ""; };
+    Repeat = { Delay = 300; Rate = 25; };
+  };
+  Outputs = ({ Name = "*"; Transformation = Normal; Scale = 1.0; });
+  ScreenLock = { IdleSeconds = 0; Command = ""; };
+  Decoration = { Mode = SuggestServer; };
+  HotCorner = { TriggerDelay = 500; };
+  KeyBindings = {};
+  WindowAttributes = { "*" = { ServerDecoration = Yes; }; };
 }"""
 
 
@@ -53,20 +68,20 @@ class Falha(Exception):
 class Lab:
     """Xvfb, wlmaker e um processo de janelas, num HOME temporário."""
 
-    def __init__(self, conf=CONF, saidas=1, modo="scroll", gestos=False):
+    def __init__(self, conf=CONF, saidas=1, modo="scroll", gestos=False, moldura=False):
         self.tmp = tempfile.mkdtemp(prefix="wzs.", dir="/tmp")
         self.procs = []
         self.gestos = None
         self.log = open(self.tmp + "/wlmaker.log", "w+")
         try:
-            self.sobe(conf, saidas, modo, gestos)
+            self.sobe(conf, saidas, modo, gestos, moldura)
         except BaseException as e:
             texto = self.encerra()
             if isinstance(e, Falha):
                 raise Falha(f"{e}\n{texto[-1500:]}") from None
             raise
 
-    def sobe(self, conf, saidas, modo, gestos):
+    def sobe(self, conf, saidas, modo, gestos, moldura):
         self.saidas = saidas
         self.conf = self.tmp + "/home/.config/wmake-zones/wmake-zones.conf"
         os.makedirs(os.path.dirname(self.conf))
@@ -87,7 +102,12 @@ class Lab:
         with open(self.tmp + "/State.plist", "w") as f:
             f.write(ESTADO)
         extra = self.liga_gestos() if gestos else {}
-        self.wlmaker = self.roda([WLMAKER, "--log_to_stderr", "--state_file", self.tmp + "/State.plist"],
+        args = [WLMAKER, "--log_to_stderr", "--state_file", self.tmp + "/State.plist"]
+        if moldura:
+            with open(self.tmp + "/Config.plist", "w") as f:
+                f.write(MOLDURA)
+            args += ["--config_file", self.tmp + "/Config.plist"]
+        self.wlmaker = self.roda(args,
                                  env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
                                           WLR_X11_OUTPUTS=str(saidas), **extra), log=self.log)
         self.sock = self.espera(lambda: next(iter(glob.glob(self.tmp + "/run/wmake-zones/*.sock")), None), "socket")
@@ -219,10 +239,14 @@ class Lab:
             antes = agora
             time.sleep(0.06)
 
+    def tela(self, saida=None):
+        """A tela, ou a de uma saída, em PPM."""
+        args = ["grim", "-t", "ppm"] + (["-o", saida] if saida else []) + ["-"]
+        return subprocess.run(args, env=self.env, stdout=subprocess.PIPE, check=True).stdout
+
     def imagem(self, saida=None):
         """A tela, como uma função (x, y) -> (r, g, b)."""
-        args = ["grim", "-t", "ppm"] + (["-o", saida] if saida else []) + ["-"]
-        ppm = io.BytesIO(subprocess.run(args, env=self.env, stdout=subprocess.PIPE, check=True).stdout)
+        ppm = io.BytesIO(self.tela(saida))
         ppm.readline()
         larg, _ = (int(v) for v in ppm.readline().split())
         ppm.readline()
@@ -844,6 +868,181 @@ def dois_monitores(l):
     verdade(f"b passa da borda ({b})", b[0] < 1024 and l.acha("c")["box"][0] + 512 > 1024)
     px = l.imagem("X11-2")
     igual("x inteira no segundo", (px(20, 300), px(500, 300)), (cor("x"), cor("x")))
+
+
+@caso("dois monitores: nada de uma janela, nem a moldura, aparece no vizinho", saidas=2, moldura=True)
+def sem_vazar(l):
+    l.abre("a")
+    antes = l.tela("X11-2")
+    l.abre(*"bcd")
+    for largura in ("70%", "66%", "40%"):
+        l.cmd("scroll first")
+        l.cmd("column width " + largura)
+        for coluna in "1234":
+            l.cmd("scroll " + coluna)
+            l.parado()
+            onde = f"{largura}, coluna {coluna}, {[l.acha(n)['box'] for n in 'abcd']}"
+            igual("o segundo monitor: " + onde, l.tela("X11-2") == antes, True)
+
+
+def em_cada(l):
+    """As colunas de cada monitor, da esquerda para a direita: "a b | c | "."""
+    return " | ".join(l.ordem(n) for n in range(l.saidas))
+
+
+def inteiras(l):
+    """Entre dois monitores, nenhuma coluna partida: só nas pontas."""
+    saidas = l.estado()["outputs"]
+    for n, o in enumerate(saidas):
+        x, _, larg, _ = o["area"]
+        for c in next(a for a in o["workspaces"] if a["shown"]).get("columns", []):
+            for j in c["windows"]:
+                jx, _, jl, _ = j["box"]
+                verdade(f"{j['title']} em {o['name']} ({j['box']}, área {o['area']})",
+                        (n == 0 or jx >= x) and (n == len(saidas) - 1 or jx + jl <= x + larg))
+
+
+@caso("monitores juntos: as colunas seguem de um para o outro, e voltam", saidas=3, conf=JUNTOS, moldura=True)
+def juntos(l):
+    quer = ("a |  | ", "a b |  | ", "a b | c | ", "a b | c d | ", "a b | c d | e", "a b | c d | e f")
+    for n, q in zip("abcdef", quer):
+        l.abre(n)
+        igual("aberta " + n, (em_cada(l), l.foco()), (q, n))
+        inteiras(l)
+    l.abre("g")
+    igual("tudo cheio: a primeira sai à esquerda", (em_cada(l), l.foco()), ("a b c | d e | f g", "g"))
+    inteiras(l)
+    for n in "fedcba":
+        l.cmd("focus left")
+        l.parado()
+        igual("foco à esquerda", l.foco(), n)
+        verdade(n + " à vista", l.acha(n)["visible"])
+        inteiras(l)
+    igual("a última sai à direita", em_cada(l), "a b | c d | e f g")
+    l.cmd("focus left")
+    igual("fim da faixa", l.foco(), "a")
+    for n in "bcdefg":
+        l.cmd("focus right")
+        l.parado()
+        igual("foco à direita", l.foco(), n)
+    l.cmd("scroll first")
+    l.parado()
+    igual("primeira", l.foco(), "a")
+    l.cmd("scroll last")
+    l.parado()
+    igual("última", l.foco(), "g")
+    l.cmd("scroll 4")
+    l.parado()
+    igual("a quarta, contando todos os monitores", l.foco(), "d")
+    l.janela("close b")
+    l.parado()
+    igual("fechar dá lugar à que estava fora", em_cada(l), "a c | d e | f g")
+    verdade("todas à vista", all(l.acha(n)["visible"] for n in "acdefg"))
+
+
+@caso("monitores juntos: mover troca de monitor na emenda; a largura e a tela cheia empurram", saidas=3, conf=JUNTOS)
+def juntos_move(l):
+    l.abre(*"abcdef")
+    l.cmd("scroll 2")
+    l.parado()
+    for q in ("a c | b d | e f", "a c | d b | e f", "a c | d e | b f"):
+        l.cmd("column move right")
+        l.parado()
+        igual("b à direita", (em_cada(l), l.foco()), (q, "b"))
+        inteiras(l)
+    for q in ("a c | d b | e f", "a c | b d | e f", "a b | c d | e f"):
+        l.cmd("column move left")
+        l.parado()
+        igual("b à esquerda", (em_cada(l), l.foco()), (q, "b"))
+    l.cmd("column move last")
+    l.parado()
+    igual("para o fim", (em_cada(l), l.foco()), ("a c | d e | f b", "b"))
+    l.cmd("column move first")
+    l.parado()
+    igual("para o começo", (em_cada(l), l.foco()), ("b a | c d | e f", "b"))
+    l.cmd("scroll 3")
+    l.cmd("column width 100%")
+    l.parado()
+    igual("coluna cheia no meio", (em_cada(l), l.foco()), ("b a | c | d e f", "c"))
+    inteiras(l)
+    l.cmd("column width 50%")
+    l.parado()
+    igual("de volta", em_cada(l), "b a | c d | e f")
+    l.janela("fullscreen d")
+    l.parado()
+    l.janela("unfullscreen d")
+    l.parado()
+    igual("tela cheia e de volta", em_cada(l), "b a | c d | e f")
+
+
+@caso("monitores juntos: as áreas trocam em todos de uma vez, e uma vazia fica no fim", saidas=3, conf=JUNTOS)
+def juntos_areas(l):
+    l.abre(*"abc")
+    igual("uma lista só", [[a["number"] for a in l.areas(n)] for n in range(3)], [[1, 2]] * 3)
+    l.cmd("workspace next")
+    l.parado()
+    igual("a segunda, em todos", [l.area(n)["number"] for n in range(3)], [2, 2, 2])
+    verdade("nada da primeira à vista", em_cada(l) == " |  | ")
+    l.abre("x")
+    igual("nasce outra", [a["number"] for a in l.areas()], [1, 2, 3])
+    l.cmd("workspace previous")
+    l.parado()
+    igual("a primeira como estava", em_cada(l), "a b | c | ")
+    l.cmd("workspace move-window 2")
+    l.parado()
+    igual("uma janela para a outra área", sorted(em_cada(l).replace("|", "").split()), ["c", "x"])
+    l.escreve_conf(CONF)
+    l.cmd("reload")
+    l.parado()
+    igual("separados: cada monitor com as suas", len({l.acha(n)["output"] for n in "abcx"}) >= 1, True)
+    verdade("todas na faixa", all(l.acha(n)["column"] for n in "abcx"))
+    l.escreve_conf(JUNTOS)
+    l.cmd("reload")
+    l.parado()
+    verdade("juntos outra vez", all(l.acha(n)["column"] for n in "abcx"))
+    inteiras(l)
+
+
+@caso("monitores juntos: arrastar uma coluna para o outro monitor", saidas=3, conf=JUNTOS)
+def juntos_arrasta(l):
+    l.abre(*"abcd")
+    l.cmd("scroll first")
+    l.parado()
+    a, d = l.acha("a")["box"], l.acha("d")["box"]
+    meio = (a[0] + 200 + d[0]) // 2
+    l.aponta(a[0] + 200, 12, "mousedown", 1)
+    l.aponta(meio, 300, "sleep", "0.1")
+    l.aponta(d[0], 300, "sleep", "0.1", "mouseup", 1)
+    l.parado()
+    igual("a entre c e d", (em_cada(l).replace("|", " ").split(), l.foco()), (list("bcad"), "a"))
+    igual("a no segundo", l.acha("a")["output"], l.estado()["outputs"][1]["name"])
+    inteiras(l)
+
+
+@caso("monitores juntos: um sai e volta, e as colunas cabem no que há", saidas=3, conf=JUNTOS)
+def juntos_sai(l):
+    l.abre(*"abcdef")
+    for _ in range(2):
+        subprocess.run(["wlr-randr", "--output", "X11-2", "--off"], env=l.env, check=True)
+        l.espera(lambda: len(l.estado()["outputs"]) == 2, "sair")
+        l.parado()
+        verdade("nenhuma se perde", sorted(l.ordem(0).split() + l.ordem(1).split()) == list("abcdef"))
+        subprocess.run(["wlr-randr", "--output", "X11-2", "--on"], env=l.env, check=True)
+        l.espera(lambda: len(l.estado()["outputs"]) == 3, "voltar")
+        l.parado()
+        verdade("todas à vista", all(l.acha(n)["visible"] for n in "abcdef"))
+        inteiras(l)
+
+
+@caso("monitores juntos: três dedos levam o foco de monitor em monitor", saidas=3, conf=JUNTOS, gestos=True)
+def juntos_gesto(l):
+    l.abre(*"abcd")
+    l.cmd("scroll first")
+    l.parado()
+    l.desliza(-600, 0)
+    igual("dois passos", l.foco(), "c")
+    l.desliza(600, 0)
+    igual("de volta", l.foco(), "a")
 
 
 @caso("monitor sai e volta: as colunas mudam de monitor e voltam", saidas=2, conf=FIXAS)

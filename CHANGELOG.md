@@ -9,6 +9,9 @@ Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
   lado pela metade, recortada na área útil. Colunas com abas, larguras
   predefinidas, fixas e relativas, centralizar a ativa (`CenterFocused`) e
   rolagem pela borda ao arrastar.
+- **Vários monitores** (`[Scroll] Monitors`, em *Preferências > Rolagem*):
+  cada um com a sua faixa (`separate`), ou todos juntos (`joined`), com as
+  colunas seguindo inteiras de um para o outro.
 - **Áreas de trabalho dinâmicas** (`[DynamicWorkspaces]`): sempre uma vazia
   no fim, uma faixa por monitor, mover janela ou coluna entre áreas e
   monitores; barras externas as veem pelo `ext-workspace-v1`.

@@ -559,14 +559,21 @@ page_scroll(void)
     gtk_box_pack_start(GTK_BOX(box), frame(_("Spacing"), g2), FALSE, FALSE, 0);
     const wz_scroll_live *l = &wzp.cfg.live;
     GtkWidget *g3 = grid();
+    static const char *const monitors[] = { "separate", N_("Each one scrolls on its own"), "joined",
+                                            N_("Together: the strip goes on from one to the next"), NULL };
+    GtkWidget *mon = combo("Scroll", "Monitors", l->joined ? "joined" : "separate", monitors);
+    gtk_widget_set_tooltip_text(mon, _("Together, every monitor holds whole columns, and workspaces change on all of "
+                                       "them at once"));
+    gtk_grid_attach(GTK_GRID(g3), label(_("With several monitors:")), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), mon, 1, 0, 1, 1);
     static const char *const centers[] = { "never",       N_("Only as far as needed"),
                                            "on-overflow", N_("Centered when it does not fit beside the previous one"),
                                            "always",      N_("Always centered"),
                                            NULL };
     static const char *const center_ids[] = { "never", "on-overflow", "always" };
-    gtk_grid_attach(GTK_GRID(g3), label(_("Scrolling to the active column:")), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), label(_("Scrolling to the active column:")), 0, 1, 1, 1);
     gtk_grid_attach(GTK_GRID(g3), combo("Scroll", "CenterFocused", center_ids[wzp.cfg.scroll_p.centering], centers),
-                    1, 0, 1, 1);
+                    1, 1, 1, 1);
     static const char *const profiles[] = { "off",      N_("None"),     "economy", N_("Short"),
                                             "balanced", N_("Balanced"), "fluid",   N_("Smooth"),
                                             NULL };
@@ -578,38 +585,38 @@ page_scroll(void)
         profile = "economy";
     else if (l->duration_ms <= 160)
         profile = "balanced";
-    gtk_grid_attach(GTK_GRID(g3), label(_("Animations:")), 0, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), combo("ScrollAnimations", "Profile", profile, profiles), 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), label(_("Fingers on the touchpad:")), 0, 2, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), spin("ScrollGestures", "Fingers", l->fingers, 3, 5), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), label(_("Animations:")), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("ScrollAnimations", "Profile", profile, profiles), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), label(_("Fingers on the touchpad:")), 0, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), spin("ScrollGestures", "Fingers", l->fingers, 3, 5), 1, 3, 1, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Swipe on the touchpad to scroll and change workspaces"), "ScrollGestures", "Enabled",
                           l->gestures, NULL),
-                    0, 3, 2, 1);
+                    0, 4, 2, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Natural direction: the strip follows the fingers"), "ScrollGestures", "Natural",
                           l->natural, NULL),
-                    0, 4, 2, 1);
+                    0, 5, 2, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Scroll when a window is dragged to the screen edge"), "Scroll", "EdgeScroll",
                           l->edge_scroll, NULL),
-                    0, 5, 2, 1);
+                    0, 6, 2, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Keep one empty workspace at the end"), "DynamicWorkspaces", "Enabled", l->dynamic,
                           _("Workspaces are added and removed as windows need them")),
-                    0, 6, 2, 1);
+                    0, 7, 2, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Overview of all workspaces"), "ScrollOverview", "Enabled", l->overview, NULL),
-                    0, 7, 2, 1);
+                    0, 8, 2, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Open the overview from the top left corner"), "ScrollOverview", "HotCorner",
                           l->hot_corner, NULL),
-                    0, 8, 2, 1);
+                    0, 9, 2, 1);
     static const char *const keys[] = { "default", N_("Big WindowMaker"), "niri", N_("Big WindowMaker and niri"),
                                         "niri-ws", N_("Also Alt+W and Alt+S to change workspaces"), NULL };
     static const char *const key_ids[] = { "default", "niri", "niri-ws" };
-    gtk_grid_attach(GTK_GRID(g3), label(_("Keyboard shortcuts:")), 0, 9, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), combo("ScrollKeys", "Profile", key_ids[l->keys], keys), 1, 9, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), label(_("Keyboard shortcuts:")), 0, 10, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("ScrollKeys", "Profile", key_ids[l->keys], keys), 1, 10, 1, 1);
     gtk_box_pack_start(GTK_BOX(box), frame(_("Wayland session"), g3), FALSE, FALSE, 0);
     GtkWidget *n = label(_("Windows become columns of a strip wider than the screen; opening one adds a column next to "
                            "the active one without resizing the others. On X11 only whole columns are shown; the others wait "

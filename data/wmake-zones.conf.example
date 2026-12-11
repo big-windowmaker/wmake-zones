@@ -53,6 +53,10 @@ OuterGap=6
 # Só no wlmaker: never (rola o mínimo), on-overflow (centraliza quando a
 # coluna não cabe ao lado da anterior) ou always.
 CenterFocused=never
+# Só no wlmaker, com vários monitores: separate (uma faixa em cada, que rola
+# sozinha) ou joined (uma faixa só: as colunas seguem inteiras de um monitor
+# para o outro, e as áreas de trabalho trocam em todos de uma vez).
+Monitors=separate
 # Só no wlmaker: arrastar uma janela até a borda rola a faixa.
 EdgeScroll=true
 

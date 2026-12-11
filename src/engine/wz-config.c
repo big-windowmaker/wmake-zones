@@ -859,6 +859,12 @@ load_cb(const char *sec, const char *k, const char *v, void *ud)
             p->align = !strcmp(v, "center") ? WZ_SCROLL_ALIGN_CENTER : WZ_SCROLL_ALIGN_LEFT;
         else if (!strcmp(k, "EdgeScroll"))
             live_bool(c, &c->live.edge_scroll, sec, k, v);
+        else if (!strcmp(k, "Monitors")) {
+            if (!strcmp(v, "joined") || !strcmp(v, "separate"))
+                c->live.joined = *v == 'j';
+            else
+                bad_value(c, sec, k, v);
+        }
         else if (!strcmp(k, "CenterFocused")) {
             if (!strcmp(v, "never"))
                 p->centering = WZ_CENTER_NEVER;

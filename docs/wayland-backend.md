@@ -109,9 +109,15 @@ arquivo de configuração por inotify e o layout em efeito, do `status`.
   ponteiro. A visualização mexe o mínimo para mostrar a coluna ativa, ou a
   centraliza (`CenterFocused`). Larguras em %, px, ±, `full` e `expand`;
   alturas por janela dentro da coluna.
+* Vários monitores: cada saída tem a sua faixa, recortada na área útil dela.
+  Com `Monitors=joined`, as faixas são uma só: a área de trabalho vale em
+  todas as saídas, e antes de cada layout as colunas que não cabem passam
+  inteiras para a saída ao lado (`_flow` em `scroll.c`). Só na ponta
+  esquerda da primeira e na direita da última fica coluna fora de vista, e
+  só com todas cheias; o foco e o mover atravessam a emenda.
 * Abas: uma coluna com abas mostra só a janela ativa, com uma barra de
   títulos acima; clique, roda, arraste e as teclas da coluna trocam a aba.
-* Áreas de trabalho por saída (o toolkit liga cada uma a uma saída e move
+* Áreas de trabalho por saída, com `Monitors=separate` (o toolkit liga cada uma a uma saída e move
   as janelas junto com ela). Na Rolagem, as dinâmicas: sempre uma vazia no
   fim de cada saída, e a que esvazia some, salvo a nomeada e a que está à
   vista. Janelas e colunas passam de uma área ou saída para outra sem

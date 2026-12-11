@@ -102,6 +102,7 @@ typedef enum {
  * tem efeito. */
 typedef struct {
     int dynamic;          /* [DynamicWorkspaces]: uma área vazia no fim, por monitor */
+    int joined;           /* Monitors=joined: uma faixa só, de monitor em monitor */
     int edge_scroll;      /* rola ao arrastar uma janela até a borda */
     int gestures;         /* [ScrollGestures] */
     int fingers;          /* rola e troca de área de trabalho */
