@@ -3,7 +3,7 @@
 ## 0.6.0 — 2026-12-10
 
 Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
-1:0.8.r96.g5576886-16). O X11 continua com colunas inteiras.
+1:0.8.r96.g5576886-17). O X11 continua com colunas inteiras.
 
 - **Faixa contínua**: a visualização rola por pixel e mostra a coluna ao
   lado pela metade, recortada na área útil. Colunas com abas, larguras
@@ -29,7 +29,7 @@ Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
   (modo, monitor, área, layout, foco); o dockapp do wlmaker os recebe em vez
   de perguntar.
 - **Preferências**: a página da Rolagem ganha as opções que só o wlmaker
-  usa.
+  usa, e o leitor de tela diz o nome de cada controle, não só o valor.
 - Uma chave inválida dessas seções recusa o arquivo inteiro e mantém a
   configuração anterior; o motivo aparece em `status --json`.
 
