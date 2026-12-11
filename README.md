@@ -314,6 +314,11 @@ a memória do modo livre (posição, zona e maximização) na hora: uma vez por
 troca de modo, sempre abaixo de um quadro de 16 ms. ASan e UBSan limpos nos
 testes do X11 e do Wayland.
 
+No Wayland, com a faixa contínua da 0.6.0, a memória do wlmaker ficou entre
+2% abaixo e 2% acima da versão anterior com 1 a 250 janelas, o repouso segue
+em zero, e abrir uma janela com 250 abertas na Rolagem caiu de 7,7 para
+1,8 ms de CPU.
+
 ## Compilar e testar
 
 ```sh

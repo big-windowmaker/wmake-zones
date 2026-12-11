@@ -63,6 +63,9 @@ o mesmo núcleo estático e o mesmo arquivo de configuração do X11.
   `restore`, `restore-all`, `float`, `promote`, `grow`, `shrink`,
   `preview`, `windows`, `overlay`, `prefs`, `reload`...).
 * Recarrega com SIGHUP, `ReloadConfiguration` e o comando `reload`.
+* Atalhos do niri (`[ScrollKeys] Profile`): ligados depois dos do
+  `KeyBindings`, e a busca para no primeiro que casa; as teclas já
+  configuradas continuam com a ação delas.
 
 ## Dockapp
 
