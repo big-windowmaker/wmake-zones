@@ -19,6 +19,9 @@ Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
   trocam de área, quatro abrem a visão geral; os outros gestos chegam ao
   programa.
 - **Animações** (`[ScrollAnimations] Profile=off|economy|balanced|fluid`).
+- **Atalhos do niri** (`[ScrollKeys] Profile=niri`): somados aos do Big
+  WindowMaker, sem trocar nenhum; `niri-ws` inclui Alt+W e Alt+S para a área
+  acima e abaixo.
 - **Eventos**: `wmake-zones events` imprime uma linha JSON por mudança
   (modo, monitor, área, layout, foco); o dockapp do wlmaker os recebe em vez
   de perguntar.

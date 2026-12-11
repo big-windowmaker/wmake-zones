@@ -1088,12 +1088,13 @@ test_view(void)
     FILE *f = fdopen(fd, "w");
     fputs("[Scroll]\nCenterFocused = on-overflow\n[DynamicWorkspaces]\nEnabled = false\n"
           "[ScrollGestures]\nFingers = 4\nSensitivity = 1.5\n[ScrollAnimations]\nProfile = fluid\n"
-          "[ScrollOverview]\nZoom = 40\n", f);
+          "[ScrollOverview]\nZoom = 40\n[ScrollKeys]\nProfile = niri-ws\n", f);
     fclose(f);
     wz_config_defaults(&cfg);
     wz_config_load(&cfg, path);
     CHECK(!cfg.problem && cfg.scroll_p.centering == WZ_CENTER_OVERFLOW && !cfg.live.dynamic && cfg.live.fingers == 4 &&
-              cfg.live.sensitivity == 1.5 && cfg.live.duration_ms == 260 && cfg.live.zoom_pct == 40, "seções da Rolagem");
+              cfg.live.sensitivity == 1.5 && cfg.live.duration_ms == 260 && cfg.live.zoom_pct == 40 &&
+              cfg.live.keys == WZ_KEYS_NIRI_WS, "seções da Rolagem");
     wz_config_free(&cfg);
     f = fopen(path, "w");
     fputs("[ScrollGestures]\nFingers = muitos\n", f);

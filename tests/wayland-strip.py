@@ -1471,6 +1471,65 @@ class Eventos:
             vistos |= {json.loads(x)["event"] if x.startswith(b"{") else x.decode() for x in linhas}
 
 
+@caso("atalhos do niri: ligados e desligados pela configuração, sem tomar os do wlmaker")
+def atalhos(l):
+    # O teclado do Xvfb é us; o wlmaker leria o da máquina (/etc/default/keyboard).
+    os.makedirs(l.tmp + "/home/.config/wlmaker")
+    with open(l.tmp + "/home/.config/wlmaker/Config.plist", "w") as f:
+        f.write("""{ KeyBindings = { "Logo+Right" = (Zones, "focus left"); };
+  Keyboard = { XkbRMLVO = { Rules = evdev; Model = pc105; Layout = us; Variant = ""; Options = ""; };
+    Repeat = { Delay = 300; Rate = 25; }; }; }""")
+    l.wlmaker.send_signal(signal.SIGHUP)
+    l.abre(*"abc")
+    quer_areas(l, "1:3* 2:0")
+
+    def tecla(combo):
+        l.xdotool("key", combo)
+        l.parado()
+
+    def roda(botao, *mods):
+        l.xdotool(*[p for m in mods for p in ("keydown", m)], "click", botao, *[p for m in mods for p in ("keyup", m)])
+        l.parado()
+
+    tecla("super+Left")
+    igual("desligados", l.foco(), "c")
+    l.escreve_conf(CONF + "[ScrollKeys]\nProfile=niri\n")
+    l.cmd("reload")
+    tecla("super+Left")
+    igual("coluna ao lado", l.foco(), "b")
+    tecla("super+End")
+    tecla("super+bracketleft")
+    igual("agrupa à esquerda", l.ordem(), "a [b c]")
+    tecla("super+bracketleft")
+    igual("e sai para a esquerda", l.ordem(), "a c b")
+    tecla("super+minus")
+    igual("largura", l.larguras()[1], 410)
+    roda(4, "super", "shift")
+    igual("roda", l.foco(), "a")
+    roda(5, "super")
+    quer_areas(l, "1:3 2:0*")
+    tecla("super+i")
+    quer_areas(l, "1:3* 2:0")
+    tecla("alt+s")
+    quer_areas(l, "1:3* 2:0")
+    l.escreve_conf(CONF + "[ScrollKeys]\nProfile=niri-ws\n")
+    l.cmd("reload")
+    tecla("alt+s")
+    quer_areas(l, "1:3 2:0*")
+    tecla("alt+w")
+    quer_areas(l, "1:3* 2:0")
+    l.wlmaker.send_signal(signal.SIGHUP)
+    l.parado()
+    tecla("super+End")
+    igual("seguem depois do SIGHUP", l.foco(), "b")
+    tecla("super+Right")
+    igual("a tecla do Config.plist vale mais", l.foco(), "c")
+    l.escreve_conf(CONF)
+    l.cmd("reload")
+    tecla("super+Left")
+    igual("desligados de novo", l.foco(), "c")
+
+
 @caso("eventos: cada mudança uma vez, só o que mudou; parado, nada")
 def eventos(l):
     quer_areas(l, "1:0*")
@@ -1503,7 +1562,7 @@ def eventos(l):
     igual("quem sai libera a vaga", Eventos(l).ouve(0.3), set())
 
 
-def memoria(pid):
+def rss_kib(pid):
     """Rss do processo, em KiB."""
     with open(f"/proc/{pid}/status") as f:
         return next(int(linha.split()[1]) for linha in f if linha.startswith("VmRSS:"))
@@ -1529,11 +1588,11 @@ def sessao_longa(l):
     for _ in range(5):
         rodada()
     l.parado()
-    antes = memoria(l.wlmaker.pid)
+    antes = rss_kib(l.wlmaker.pid)
     for _ in range(20):
         rodada()
     l.parado()
-    cresceu = memoria(l.wlmaker.pid) - antes
+    cresceu = rss_kib(l.wlmaker.pid) - antes
     # 120 janelas: mais que isso seriam mais de 4 KiB perdidos por janela.
     verdade(f"Rss cresceu {cresceu} KiB", cresceu < 512)
 
@@ -1563,7 +1622,7 @@ def main():
         print("1..0 # SKIP " + f)
         return 0
     sem_gestos = subprocess.run(["sh", "-c", "command -v cc && pkg-config --exists wlroots-0.20 wayland-server"],
-                                stdout=subprocess.DEVNULL).returncode
+                                check=False, stdout=subprocess.DEVNULL).returncode
     with open(WLMAKER, "rb") as f:
         asan = b"__asan_init" in f.read()
     casos = [c for c in CASOS if not sys.argv[1:] or c[0] in sys.argv[1:]]

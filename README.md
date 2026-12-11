@@ -134,6 +134,7 @@ WindowMaker liga no núcleo e faz tudo dentro do compositor.
 | Regras por aplicativo | WM_CLASS | `app_id`; WM_CLASS no XWayland |
 | Layouts por monitor e por área de trabalho | ✅ (monitores pelo RandR ou pelo Xinerama) | ✅ (com a escala de cada saída) |
 | Atalhos | do serviço; trocam em *Preferências > Atalhos* | ação `Zones` no `Config.plist` do wlmaker |
+| Atalhos do niri, somados a esses | — | `[ScrollKeys] Profile=niri` ou *Preferências > Rolagem* |
 | Dockapp | `wmake-zones --dockapp` | `wmake-zones-wl`, nativo, com o mesmo visual |
 | Encaixe nas bordas do próprio WM | o `WindowSnapping` do Window Maker fica desligado enquanto as zonas estão ativas (`--reset` devolve) | — |
 

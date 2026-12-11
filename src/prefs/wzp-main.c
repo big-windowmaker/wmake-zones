@@ -605,6 +605,11 @@ page_scroll(void)
                     check(_("Open the overview from the top left corner"), "ScrollOverview", "HotCorner",
                           l->hot_corner, NULL),
                     0, 8, 2, 1);
+    static const char *const keys[] = { "default", N_("Big WindowMaker"), "niri", N_("Big WindowMaker and niri"),
+                                        "niri-ws", N_("Also Alt+W and Alt+S to change workspaces"), NULL };
+    static const char *const key_ids[] = { "default", "niri", "niri-ws" };
+    gtk_grid_attach(GTK_GRID(g3), label(_("Keyboard shortcuts:")), 0, 9, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("ScrollKeys", "Profile", key_ids[l->keys], keys), 1, 9, 1, 1);
     gtk_box_pack_start(GTK_BOX(box), frame(_("Wayland session"), g3), FALSE, FALSE, 0);
     GtkWidget *n = label(_("Windows become columns of a strip wider than the screen; opening one adds a column next to "
                            "the active one without resizing the others. On X11 only whole columns are shown; the others wait "

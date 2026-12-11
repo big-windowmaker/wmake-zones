@@ -130,6 +130,8 @@ its own (split) or gets a width (a percentage of the screen, the next or
 previous width of the cycle).
 In wlmaker also
 .BR "move left" | right | first | last | \fIN\fR,
+.BR "join left" | right
+(into the column on that side, or out of its own towards it),
 .B center
 (scroll it to the middle),
 .B full
@@ -148,7 +150,9 @@ named, windows and name, separated by tabs).
 and
 .B "workspace move-column"
 take the same targets, and
-.BR new ,
+.B new
+(below) and
+.BR new-above ,
 and send the active window or its whole column there, the focus with it.
 .BR "workspace add" " " above | below ,
 .BR "workspace move" " " up | down ,

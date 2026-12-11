@@ -54,6 +54,7 @@ completo fica em `/usr/share/doc/wmake-zones/wmake-zones.conf.example`.
 | ScrollOverview | `Enabled` | true | visão geral das áreas no wlmaker |
 | | `HotCorner` | false | o canto superior esquerdo abre e fecha a visão geral |
 | | `Zoom` | 50 | 20–80, tamanho das áreas, % da tela |
+| ScrollKeys | `Profile` | default | atalhos somados aos do `Config.plist` do wlmaker: `default` (nenhum), `niri` (os do niri) ou `niri-ws` (os do niri e `Alt+W`, `Alt+S` para a área acima e abaixo) |
 | Dockapp | `LeftClick` | next | `next` (próxima opção do modo: layout das Zonas, algoritmo do Mosaico, largura da coluna na Rolagem; desligado, religa), `mode` (Zonas → Mosaico → Rolagem), `enable`, `layouts`, `zones`, `autotile`, `none` |
 | | `MiddleClick` | enable | desliga / religa o último modo |
 | | `Wheel` | layout | `layout` (anterior/próximo; no Mosaico o algoritmo, na Rolagem a coluna) ou `none` |

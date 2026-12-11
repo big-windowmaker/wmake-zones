@@ -741,6 +741,17 @@ load_live(wz_config *c, const char *sec, const char *k, const char *v)
             live_bool(c, &l->hot_corner, sec, k, v);
         else if (!strcmp(k, "Zoom"))
             live_int(c, &l->zoom_pct, 20, 80, sec, k, v);
+    } else if (!strcmp(sec, "ScrollKeys")) {
+        if (!strcmp(k, "Profile")) {
+            if (!strcmp(v, "default"))
+                l->keys = WZ_KEYS_DEFAULT;
+            else if (!strcmp(v, "niri"))
+                l->keys = WZ_KEYS_NIRI;
+            else if (!strcmp(v, "niri-ws"))
+                l->keys = WZ_KEYS_NIRI_WS;
+            else
+                bad_value(c, sec, k, v);
+        }
     }
 }
 

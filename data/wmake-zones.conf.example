@@ -88,6 +88,12 @@ HotCorner=false
 # Tamanho das áreas na visão geral, % da tela (20 a 80).
 Zoom=50
 
+[ScrollKeys]
+# Atalhos somados aos do Config.plist do wlmaker (uma tecla que ele já usa
+# fica como está): default (nenhum), niri (os do niri) ou niri-ws (os do niri
+# e Alt+W, Alt+S para a área de trabalho acima e abaixo).
+Profile=default
+
 [Appearance]
 # auto = cor da barra de título do tema do Window Maker
 Highlight=auto
