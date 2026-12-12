@@ -518,8 +518,8 @@ wzx_command(wzx *z, const char *line, char *out, size_t outlen)
     } else if (!strcmp(cmd, "editor")) {
         spawn("wmake-zones-prefs", "--editor");
     } else if (!strcmp(cmd, "prefs")) {
-        /* Página opcional: general, zones, tiling, monitors, appearance,
-         * keys, rules, advanced. */
+        /* Página opcional: general, zones, tiling, scroll, monitors,
+         * appearance, keys, rules, advanced. */
         char page[48] = "--general";
         if (arg && strlen(arg) < 40 && strspn(arg, "abcdefghijklmnopqrstuvwxyz") == strlen(arg))
             snprintf(page, sizeof page, "--%s", arg);

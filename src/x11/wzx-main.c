@@ -334,10 +334,17 @@ usage(void)
              "                             Scrolling: focus a column or window, scroll\n"
              "  column next|previous|move-left|move-right|merge|split|width N%%|+|-\n"
              "                             Scrolling: the active column; on wlmaker also\n"
-             "                             full, expand, tabbed on|off|toggle\n"
+             "                             move left|right|first|last|N, join left|right,\n"
+             "                             center, full, expand, height N%%|+|-|auto|equal,\n"
+             "                             tabbed on|off|toggle\n"
              "  workspace next|previous|first|last|N|NAME|list\n"
              "                             wlmaker: go to a workspace; also\n"
-             "                             move-window|move-column N|next|previous|new\n"
+             "                             move-window|move-column with the same targets\n"
+             "                             or new|new-above, add above|below, move up|down,\n"
+             "                             to-monitor left|right|up|down, name NAME\n"
+             "  monitor focus|move-window|move-column left|right|up|down\n"
+             "                             wlmaker: focus the monitor on that side, or send\n"
+             "                             the active window or its column there\n"
              "  overview [on|off|toggle]   wlmaker, Scrolling: all workspaces at a glance\n"
              "  events                     wlmaker: one JSON line per change (mode, output,\n"
              "                             workspace, layout, focus) until it quits\n"
@@ -398,7 +405,8 @@ start_daemon(char **argv)
     return -1;
 }
 
-/* Copia os eventos do wlmaker para a saída até ele fechar a conexão. */
+/* Copia os eventos do wlmaker para a saída até ele fechar a conexão. Uma
+ * recusa ("error=..." como primeira linha) vai para a saída de erro. */
 static int
 events(void)
 {
@@ -410,18 +418,33 @@ events(void)
         return 1;
     }
     char buf[4096];
+    int first = 1, rc = 0;
     for (;;) {
         struct pollfd p = { fd, POLLIN, 0 };
-        if (poll(&p, 1, -1) < 0 && errno != EINTR)
+        if (poll(&p, 1, -1) < 0 && errno != EINTR) {
+            rc = 1;
             break;
+        }
         ssize_t n = read(fd, buf, sizeof buf);
         if (n < 0 && (errno == EAGAIN || errno == EINTR))
             continue;
-        if (n <= 0 || fwrite(buf, 1, (size_t)n, stdout) != (size_t)n || fflush(stdout) != 0)
+        if (n < 0)
+            rc = 1;
+        if (n > 0 && first && (size_t)n >= 6 && !memcmp(buf, "error=", 6)) {
+            fprintf(stderr, "wmake-zones: %.*s", (int)(n - 6), buf + 6);
+            rc = 1;
             break;
+        }
+        first = 0;
+        if (n <= 0)
+            break;
+        if (fwrite(buf, 1, (size_t)n, stdout) != (size_t)n || fflush(stdout) != 0) {
+            rc = 1;
+            break;
+        }
     }
     close(fd);
-    return 0;
+    return rc;
 }
 
 /* Cliente: manda o comando ao serviço da sessão. */
