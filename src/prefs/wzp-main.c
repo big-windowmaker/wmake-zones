@@ -27,19 +27,21 @@ free_closure(gpointer data, GClosure *c)
 
 /* ---- configuração -------------------------------------------------------- */
 
-void
+int
 wzp_set(const char *section, const char *key, const char *value)
 {
-    if (wz_ini_set(wzp.path, section, key, value) != 0 && wzp.status)
+    int rc = wz_ini_set(wzp.path, section, key, value);
+    if (rc != 0 && wzp.status)
         gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+    return rc;
 }
 
-void
+int
 wzp_set_int(const char *section, const char *key, int v)
 {
     char b[32];
     g_snprintf(b, sizeof b, "%d", v);
-    wzp_set(section, key, b);
+    return wzp_set(section, key, b);
 }
 
 void
@@ -586,20 +588,29 @@ static void
 on_fingers(GtkSpinButton *b, gpointer d)
 {
     wz_scroll_live *l = &wzp.cfg.live;
-    int n = gtk_spin_button_get_value_as_int(b);
-    if (n == l->overview_fingers) {
+    int n = gtk_spin_button_get_value_as_int(b), swap = n == l->overview_fingers, rc;
+    if (swap) {
         /* As duas numa gravação só: o wlmaker nunca lê as duas iguais. */
         char fingers[16], overview[16];
         g_snprintf(fingers, sizeof fingers, "%d", n);
         g_snprintf(overview, sizeof overview, "%d", l->fingers);
         const char *const keys[] = { "Fingers", "OverviewFingers" };
         const char *const values[] = { fingers, overview };
-        if (wz_ini_set_many(wzp.path, "ScrollGestures", keys, values, 2) != 0 && wzp.status)
+        rc = wz_ini_set_many(wzp.path, "ScrollGestures", keys, values, 2);
+        if (rc != 0 && wzp.status)
             gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
-        l->overview_fingers = l->fingers;
     } else {
-        wzp_set_int("ScrollGestures", "Fingers", n);
+        rc = wzp_set_int("ScrollGestures", "Fingers", n);
     }
+    if (rc != 0) {
+        /* O arquivo ficou como estava: o controle volta ao que ele diz. */
+        g_signal_handlers_block_by_func(b, on_fingers, d);
+        gtk_spin_button_set_value(b, l->fingers);
+        g_signal_handlers_unblock_by_func(b, on_fingers, d);
+        return;
+    }
+    if (swap)
+        l->overview_fingers = l->fingers;
     l->fingers = n;
     wzp_reload_daemon();
 }
