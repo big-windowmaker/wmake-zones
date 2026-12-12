@@ -982,6 +982,32 @@ test_view(void)
     s.col[8].width = 800;
     CHECK(wz_view_fit(&s, &c, wz_view_col_x(&s, &c, 8), 8) == wz_view_centered(&s, &c), "não cabe: centraliza");
     s.col[8].width = w50;
+    {
+        wz_scroll t;
+        wz_scroll_init(&t);
+        for (long i = 1; i <= 3; i++)
+            wz_scroll_insert(&t, i, w50, WZ_SCROLL_INSERT_COLUMN);
+        double end = wz_view_total(&t, &c) - 1000;
+        wz_scroll_remove(&t, 3);
+        wz_scroll_activate(&t, 2);
+        CHECK(wz_view_fit(&t, &c, end, 2) == 0, "a faixa que passou a caber volta ao começo");
+        for (long i = 3; i <= 4; i++)
+            wz_scroll_insert(&t, i, w50, WZ_SCROLL_INSERT_COLUMN);
+        double mid = wz_view_centered(&t, &c);
+        CHECK(wz_view_fit(&t, &c, mid, 3) == mid, "a última centrada fica no meio");
+        CHECK(wz_view_fit(&t, &c, mid + 100, 3) == mid, "além da centrada, não");
+        wz_scroll_free(&t);
+    }
+    {
+        wz_scroll t;
+        wz_scroll_init(&t);
+        for (long i = 1; i <= 6; i++)
+            wz_scroll_insert(&t, i, 250, WZ_SCROLL_INSERT_COLUMN);
+        double mid = wz_view_centered(&t, &c);
+        wz_scroll_activate(&t, 5);
+        CHECK(wz_view_fit(&t, &c, mid, 5) == mid, "foco na vizinha inteira da última centrada não rola");
+        wz_scroll_free(&t);
+    }
     p.centering = WZ_CENTER_NEVER;
 
     /* Fim de gesto: alinha, e o foco vai para a inteira mais perto. */

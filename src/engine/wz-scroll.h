@@ -11,10 +11,11 @@
  * Comportamento de referência: o niri (GPL-3.0-or-later). Nada do código
  * dele é usado aqui; os algoritmos são próprios, em C, para o núcleo leve.
  *
- * Só colunas inteiras aparecem: a visualização anda de coluna em coluna e
- * mostra a maior sequência que cabe, sempre com a coluna ativa. As outras
- * ficam fora de todos os monitores (o backend as estaciona), então nada
- * vaza para um monitor vizinho, com ou sem compositor.
+ * No X11 só colunas inteiras aparecem: a visualização anda de coluna em
+ * coluna e mostra a maior sequência que cabe, sempre com a coluna ativa. As
+ * outras ficam fora de todos os monitores (o backend as estaciona), então
+ * nada vaza para um monitor vizinho, com ou sem compositor. O wlmaker
+ * recorta colunas pela metade (wz-view.h).
  */
 #ifndef WZ_SCROLL_H
 #define WZ_SCROLL_H

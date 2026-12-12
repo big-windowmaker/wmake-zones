@@ -8,8 +8,9 @@
  * o que passa da área. Por isso este cálculo é só para quem sabe recortar
  * (o wlmaker); no X11 vale wz_scroll_layout, só com colunas inteiras.
  *
- * A largura guardada de uma coluna nunca muda aqui: o limite da área e o
- * tamanho mínimo das janelas valem só na hora de desenhar.
+ * O limite da área e o tamanho mínimo das janelas valem só na hora de
+ * desenhar; a largura e os pesos guardados mudam só a pedido, por
+ * wz_view_expand e wz_view_set_height.
  */
 #ifndef WZ_VIEW_H
 #define WZ_VIEW_H

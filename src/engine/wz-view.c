@@ -51,13 +51,19 @@ wz_view_total(const wz_scroll *s, const wz_view_ctx *c)
     return s->ncol > 0 ? wz_view_col_x(s, c, s->ncol) - c->p->gap_in : 0;
 }
 
-double
-wz_view_clamp(const wz_scroll *s, const wz_view_ctx *c, double view)
+static double
+clamp_total(const wz_view_ctx *c, int total, double view)
 {
-    int total = wz_view_total(s, c), usable = usable_w(c);
+    int usable = usable_w(c);
     if (total <= usable)
         return c->p->align == WZ_SCROLL_ALIGN_CENTER ? (total - usable) / 2 : 0;
     return view < 0 ? 0 : view > total - usable ? total - usable : view;
+}
+
+double
+wz_view_clamp(const wz_scroll *s, const wz_view_ctx *c, double view)
+{
+    return clamp_total(c, wz_view_total(s, c), view);
 }
 
 double
@@ -77,8 +83,21 @@ wz_view_fit(const wz_scroll *s, const wz_view_ctx *c, double view, int prev)
         return wz_view_centered(s, c);
     int usable = usable_w(c);
     int x = wz_view_col_x(s, c, s->active), w = wz_view_col_w(s, c, s->active);
-    if (x >= view && x + w <= view + usable)
-        return c->p->centering == WZ_CENTER_OVERFLOW ? view : wz_view_clamp(s, c, view);
+    if (x >= view && x + w <= view + usable) {
+        int total = wz_view_total(s, c);
+        if (c->p->centering != WZ_CENTER_OVERFLOW || total <= usable)
+            return clamp_total(c, total, view);
+        /* A coluna de uma ponta, centrada, deixa espaço vazio além dela;
+         * uma coluna que fechou não deixa. */
+        int last = s->ncol - 1;
+        double first_mid = wz_view_col_x(s, c, 0) + (wz_view_col_w(s, c, 0) - usable) / 2;
+        double last_mid = wz_view_col_x(s, c, last) + (wz_view_col_w(s, c, last) - usable) / 2;
+        double lo = first_mid < 0 ? first_mid : 0;
+        double hi = last_mid > total - usable ? last_mid : total - usable;
+        if (view < lo)
+            return lo;
+        return view > hi ? hi : view;
+    }
     if (c->p->centering == WZ_CENTER_OVERFLOW && prev >= 0 && prev < s->ncol && prev != s->active) {
         int a = prev < s->active ? prev : s->active, b = prev < s->active ? s->active : prev;
         int span = wz_view_col_x(s, c, b) + wz_view_col_w(s, c, b) - wz_view_col_x(s, c, a);
@@ -102,7 +121,7 @@ wz_view_snap(const wz_scroll *s, const wz_view_ctx *c, double view, int *col)
     *col = s->active;
     if (s->active < 0)
         return 0;
-    int usable = usable_w(c);
+    int usable = usable_w(c), total = wz_view_total(s, c);
     double best = 0, dist = -1;
     int best_col = s->active;
     for (int i = 0, x = 0; i < s->ncol; i++) {
@@ -111,7 +130,7 @@ wz_view_snap(const wz_scroll *s, const wz_view_ctx *c, double view, int *col)
         if (c->p->centering == WZ_CENTER_ALWAYS)
             at[0] = at[1] = x + (w - usable) / 2;
         for (int k = 0; k < 2; k++) {
-            double v = c->p->centering == WZ_CENTER_ALWAYS ? at[k] : wz_view_clamp(s, c, at[k]);
+            double v = c->p->centering == WZ_CENTER_ALWAYS ? at[k] : clamp_total(c, total, at[k]);
             if (dist < 0 || fabs(v - view) < dist) {
                 dist = fabs(v - view);
                 best = v;
