@@ -175,47 +175,78 @@ wz_view_hidden(const wz_scroll *s, const wz_view_ctx *c, double view, int *nleft
     }
 }
 
-/* Alturas das linhas: pelos pesos, sem passar do mínimo de cada janela
- * enquanto a coluna comporta. Devolve o gap entre elas. */
+/* Altura que a coluna tem para as linhas, com o gap entre elas em gap
+ * (encolhido para cada linha ter 16 px) e o mínimo de cada janela em min,
+ * zerados quando não cabem todos. */
 static int
-row_heights(const wz_scroll_col *k, const wz_view_ctx *c, int *h)
+row_space(const wz_scroll_col *k, const wz_view_ctx *c, int *gap, int *min)
 {
-    int usable = c->area.h - 2 * c->p->gap_out, gap = c->p->gap_in;
+    int usable = c->area.h - 2 * c->p->gap_out;
+    *gap = c->p->gap_in;
     if (usable < k->n)
         usable = k->n;
-    if (k->n > 1 && usable - gap * (k->n - 1) < k->n * 16)
-        gap = usable - k->n * 16 > 0 ? (usable - k->n * 16) / (k->n - 1) : 0;
-    int avail = usable - gap * (k->n - 1);
-    int min[WZ_SCROLL_MAX_ROWS], fixed[WZ_SCROLL_MAX_ROWS] = { 0 };
+    if (k->n > 1 && usable - *gap * (k->n - 1) < k->n * 16)
+        *gap = usable - k->n * 16 > 0 ? (usable - k->n * 16) / (k->n - 1) : 0;
+    int avail = usable - *gap * (k->n - 1);
     long mins = 0;
     for (int r = 0; r < k->n; r++) {
         int mw;
         min_size(c, k->id[r], &mw, &min[r]);
-        mins += min[r];
+        mins += min[r] > 1 ? min[r] : 1;
     }
-    /* Os mínimos não cabem: valem só os pesos. */
-    for (int again = mins <= avail, left = avail;;) {
+    for (int r = 0; mins > avail && r < k->n; r++)
+        min[r] = 0;
+    return avail;
+}
+
+/* Divide left pelos pesos entre as linhas fora de fixed, cada uma com 1 px
+ * ou mais; a que fica abaixo do mínimo passa a ele e entra em fixed.
+ * Devolve o que sobra para as outras. */
+static int
+row_split(const wz_scroll_col *k, const int *min, int *fixed, int left, int *h)
+{
+    for (;;) {
         double tot = 0, acc = 0;
+        int after = 0;
         for (int r = 0; r < k->n; r++)
-            tot += fixed[r] ? 0 : k->weight[r] > 0 ? k->weight[r] : 1;
+            if (!fixed[r]) {
+                tot += k->weight[r] > 0 ? k->weight[r] : 1;
+                after++;
+            }
         int prev = 0, grew = 0;
         for (int r = 0; r < k->n; r++) {
             if (fixed[r])
                 continue;
             acc += k->weight[r] > 0 ? k->weight[r] : 1;
+            after--;
             int end = (int)(left * acc / tot + 0.5);
-            h[r] = end - prev > 0 ? end - prev : 1;
+            if (end > left - after)
+                end = left - after;
+            if (end < prev + 1)
+                end = prev + 1;
+            h[r] = end - prev;
             prev = end;
         }
-        for (int r = 0; again && r < k->n; r++)
+        for (int r = 0; r < k->n; r++)
             if (!fixed[r] && h[r] < min[r]) {
                 h[r] = min[r];
                 fixed[r] = grew = 1;
                 left -= min[r];
             }
         if (!grew)
-            return gap;
+            return left;
     }
+}
+
+/* Alturas das linhas: pelos pesos, sem passar do mínimo de cada janela
+ * enquanto a coluna comporta. Devolve o gap entre elas. */
+static int
+row_heights(const wz_scroll_col *k, const wz_view_ctx *c, int *h)
+{
+    int gap, min[WZ_SCROLL_MAX_ROWS], fixed[WZ_SCROLL_MAX_ROWS] = { 0 };
+    int avail = row_space(k, c, &gap, min);
+    row_split(k, min, fixed, avail, h);
+    return gap;
 }
 
 int
@@ -311,16 +342,23 @@ wz_view_set_height(wz_scroll *s, const wz_view_ctx *c, int height)
     wz_scroll_col *k = &s->col[s->active];
     if (k->n < 2 || k->tabbed)
         return 0;
-    int usable = c->area.h - 2 * c->p->gap_out - c->p->gap_in * (k->n - 1);
+    int gap, min[WZ_SCROLL_MAX_ROWS], fixed[WZ_SCROLL_MAX_ROWS] = { 0 }, h[WZ_SCROLL_MAX_ROWS];
+    int usable = row_space(k, c, &gap, min);
     int max = usable - 16 * (k->n - 1);
     height = height > max ? max : height;
     height = height < 16 ? 16 : height;
-    double rest = 0;
-    for (int r = 0; r < k->n; r++)
-        if (r != k->active)
-            rest += k->weight[r] > 0 ? k->weight[r] : 1;
     if (usable <= height)
         return 0;
-    k->weight[k->active] = rest * height / (usable - height);
+    /* As vizinhas dividem o resto como em row_heights; o peso da ativa é o
+     * que lhe dá height ao lado das que ficam livres. */
+    fixed[k->active] = 1;
+    int left = row_split(k, min, fixed, usable - height, h);
+    double rest = 0;
+    for (int r = 0; r < k->n; r++)
+        if (!fixed[r])
+            rest += k->weight[r] > 0 ? k->weight[r] : 1;
+    if (left <= 0 || rest == 0)
+        return 0;
+    k->weight[k->active] = rest * height / left;
     return 1;
 }

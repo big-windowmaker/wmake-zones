@@ -1132,10 +1132,64 @@ test_view(void)
     unlink(path);
 }
 
+/* Uma coluna com as janelas ids, a ativa em active. */
+static void
+view_column(wz_scroll *s, const long *ids, int n, int active)
+{
+    wz_scroll_init(s);
+    for (int r = 0; r < n; r++)
+        wz_scroll_insert(s, ids[r], 500, r ? WZ_SCROLL_INSERT_STACK : WZ_SCROLL_INSERT_COLUMN);
+    wz_scroll_activate(s, ids[active]);
+}
+
+/* Alturas das linhas; os valores esperados são contas feitas à mão. */
+static void
+test_view_rows(void)
+{
+    wz_config cfg;
+    wz_config_defaults(&cfg);
+    wz_scroll_params p = cfg.scroll_p;
+    p.gap_in = p.gap_out = 0;
+    wz_view_ctx c = { &p, { 0, 0, 1000, 600 }, view_min, NULL };
+    wz_scroll s;
+    wz_view_item it[8];
+
+    /* Pesos 1000:1:1 em 600 px: as duas de baixo ficam com 1 px, dentro. */
+    view_column(&s, (long[]){ 1, 2, 3 }, 3, 0);
+    s.col[0].weight[0] = 1000;
+    int n = wz_view_place(&s, &c, 0, it, 8);
+    CHECK(n == 3 && it[1].r.h >= 1 && it[2].r.h >= 1 && it[2].r.y + it[2].r.h <= 600,
+          "linhas finas dentro da coluna (%d, %d, %d)", it[0].r.h, it[1].r.h, it[2].r.h);
+    wz_scroll_free(&s);
+
+    /* Cinco linhas em 603 px com gap 200: o gap encolhe para 130 e sobram
+     * 83 px, onde cabem 19 + 4 x 16. */
+    p.gap_in = 200;
+    c.area.h = 603;
+    view_column(&s, (long[]){ 1, 2, 3, 4, 5 }, 5, 0);
+    CHECK(wz_view_set_height(&s, &c, 19), "altura com o gap encolhido");
+    n = wz_view_place(&s, &c, 0, it, 8);
+    CHECK(n == 5 && it[0].r.h == 19, "19 px para a ativa (%d)", it[0].r.h);
+    wz_scroll_free(&s);
+
+    /* Três linhas em 600 px, a do meio com mínimo de 400: pedir 150 para a
+     * de cima dá 150, 400 e 50. */
+    p.gap_in = 0;
+    c.area.h = 600;
+    view_column(&s, (long[]){ 1, 900, 3 }, 3, 0);
+    CHECK(wz_view_set_height(&s, &c, 150), "altura com o mínimo da vizinha");
+    n = wz_view_place(&s, &c, 0, it, 8);
+    CHECK(n == 3 && it[0].r.h == 150 && it[1].r.h == 400 && it[2].r.h == 50, "150, 400 e 50 (%d, %d, %d)",
+          it[0].r.h, it[1].r.h, it[2].r.h);
+    wz_scroll_free(&s);
+    wz_config_free(&cfg);
+}
+
 int
 main(void)
 {
     test_view();
+    test_view_rows();
     test_focus();
     test_history();
     test_modes();
