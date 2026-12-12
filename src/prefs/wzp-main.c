@@ -70,11 +70,50 @@ wzp_request(const char *cmd, char *out, size_t len)
     return wz_ipc_request_session(cmd, out, len);
 }
 
+/* O wlmaker não relê um arquivo com valor inválido nas seções da Rolagem
+ * (load_live em wz-config.c): sem este aviso, nada do que se muda aqui vale. */
+static GtkWidget *problem_bar, *problem_label;
+
+static void
+show_problem(void)
+{
+    if (!problem_bar)
+        return;
+    wz_config c;
+    wz_config_defaults(&c);
+    wz_config_load(&c, wzp.path);
+    if (c.problem) {
+        char *m = g_strdup_printf(_("Invalid value in the configuration file: %s. Until it is fixed, wlmaker keeps "
+                                    "the settings it had and ignores the changes made here."),
+                                  c.problem);
+        gtk_label_set_text(GTK_LABEL(problem_label), m);
+        g_free(m);
+    }
+    gtk_widget_set_visible(problem_bar, c.problem != NULL);
+    wz_config_free(&c);
+}
+
 void
 wzp_reload_daemon(void)
 {
     char out[64];
     wzp_request("reload", out, sizeof out);
+    show_problem();
+}
+
+static void
+on_problem_default(GtkInfoBar *bar, int response, gpointer d)
+{
+    wz_config c;
+    wz_config_defaults(&c);
+    wz_config_load(&c, wzp.path);
+    char sec[64], key[64];
+    /* c.problem é "[seção] chave = valor" (bad_value). */
+    if (c.problem && sscanf(c.problem, "[%63[^]]] %63[^ =]", sec, key) == 2)
+        wzp_set(sec, key, NULL);
+    wz_config_free(&c);
+    wzp_reload_config();
+    wzp_reload_daemon();
 }
 
 const char *
@@ -541,6 +580,30 @@ on_widths_out(GtkWidget *e, GdkEvent *ev, gpointer d)
     return FALSE;
 }
 
+/* O gesto da visão geral (OverviewFingers) só vale com outro número de
+ * dedos (swipe.c do wlmaker): escolher o número dele troca os dois. */
+static void
+on_fingers(GtkSpinButton *b, gpointer d)
+{
+    wz_scroll_live *l = &wzp.cfg.live;
+    int n = gtk_spin_button_get_value_as_int(b);
+    if (n == l->overview_fingers) {
+        /* As duas numa gravação só: o wlmaker nunca lê as duas iguais. */
+        char fingers[16], overview[16];
+        g_snprintf(fingers, sizeof fingers, "%d", n);
+        g_snprintf(overview, sizeof overview, "%d", l->fingers);
+        const char *const keys[] = { "Fingers", "OverviewFingers" };
+        const char *const values[] = { fingers, overview };
+        if (wz_ini_set_many(wzp.path, "ScrollGestures", keys, values, 2) != 0 && wzp.status)
+            gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+        l->overview_fingers = l->fingers;
+    } else {
+        wzp_set_int("ScrollGestures", "Fingers", n);
+    }
+    l->fingers = n;
+    wzp_reload_daemon();
+}
+
 static GtkWidget *
 page_scroll(void)
 {
@@ -610,7 +673,10 @@ page_scroll(void)
     gtk_grid_attach(GTK_GRID(g3), label(_("Animations:")), 0, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(g3), combo("ScrollAnimations", "Profile", profile, profiles), 1, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(g3), label(_("Fingers on the touchpad:")), 0, 3, 1, 1);
-    gtk_grid_attach(GTK_GRID(g3), spin("ScrollGestures", "Fingers", l->fingers, 3, 5), 1, 3, 1, 1);
+    GtkWidget *fingers = gtk_spin_button_new_with_range(3, 5, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(fingers), l->fingers);
+    g_signal_connect(fingers, "value-changed", G_CALLBACK(on_fingers), NULL);
+    gtk_grid_attach(GTK_GRID(g3), fingers, 1, 3, 1, 1);
     gtk_grid_attach(GTK_GRID(g3),
                     check(_("Swipe on the touchpad to scroll and change workspaces"), "ScrollGestures", "Enabled",
                           l->gestures, NULL),
@@ -1494,6 +1560,16 @@ build(const char *first)
     gtk_container_add(GTK_CONTAINER(ssw), strip);
     gtk_container_add(GTK_CONTAINER(sframe), ssw);
     gtk_box_pack_start(GTK_BOX(v), sframe, FALSE, FALSE, 0);
+    problem_bar = gtk_info_bar_new_with_buttons(_("_Use the default"), GTK_RESPONSE_ACCEPT, NULL);
+    gtk_info_bar_set_message_type(GTK_INFO_BAR(problem_bar), GTK_MESSAGE_WARNING);
+    problem_label = gtk_label_new(NULL);
+    gtk_label_set_line_wrap(GTK_LABEL(problem_label), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(problem_label), 0);
+    gtk_container_add(GTK_CONTAINER(gtk_info_bar_get_content_area(GTK_INFO_BAR(problem_bar))), problem_label);
+    g_signal_connect(problem_bar, "response", G_CALLBACK(on_problem_default), NULL);
+    gtk_widget_show_all(problem_bar);
+    gtk_widget_set_no_show_all(problem_bar, TRUE);
+    gtk_box_pack_start(GTK_BOX(v), problem_bar, FALSE, FALSE, 0);
     wzp.stack = gtk_stack_new();
     GtkWidget *group = NULL;
     GtkWidget *first_btn = NULL;
@@ -1550,6 +1626,7 @@ build(const char *first)
     gtk_box_pack_start(GTK_BOX(v), bottom, FALSE, FALSE, 0);
 
     gtk_widget_show_all(wzp.window);
+    show_problem();
     GtkWidget *sel = first_btn ? first_btn : group;
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(sel), TRUE);
     on_section(GTK_TOGGLE_BUTTON(sel), GINT_TO_POINTER(0));
@@ -1596,7 +1673,7 @@ main(int argc, char **argv)
     wz_config_defaults(&wzp.cfg);
     wz_config_load(&wzp.cfg, wzp.path);
     wz_theme_load(&wzp.theme, NULL);
-    const char *first = "general";
+    const char *first = "general", *unknown = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--editor")) {
             GtkWidget *w = wzp_editor_window(NULL, argc > i + 1 ? argv[i + 1] : NULL);
@@ -1608,13 +1685,25 @@ main(int argc, char **argv)
             about(NULL);
             return 0;
         }
-        if (strncmp(argv[i], "--", 2) || !is_page(argv[i] + 2)) {
+        if (strncmp(argv[i], "--", 2)) {
             usage(stderr);
             return 2;
+        }
+        /* Quem pede pelo atalho ou pelo menu não vê a saída de erro: a
+         * janela abre na Geral e diz qual página não existe. */
+        if (!is_page(argv[i] + 2)) {
+            usage(stderr);
+            unknown = argv[i] + 2;
+            continue;
         }
         first = argv[i] + 2;
     }
     build(first);
+    if (unknown) {
+        char *m = g_strdup_printf(_("Unknown page: %s"), unknown);
+        gtk_label_set_text(GTK_LABEL(wzp.status), m);
+        g_free(m);
+    }
     gtk_main();
     return 0;
 }
