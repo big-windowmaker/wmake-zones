@@ -418,7 +418,9 @@ events(void)
         return 1;
     }
     char buf[4096];
-    int first = 1, rc = 0;
+    size_t matched = 0;
+    int refused = -1, rc = 0;
+    FILE *out = stdout;
     for (;;) {
         struct pollfd p = { fd, POLLIN, 0 };
         if (poll(&p, 1, -1) < 0 && errno != EINTR) {
@@ -430,21 +432,33 @@ events(void)
             continue;
         if (n < 0)
             rc = 1;
-        if (n > 0 && first && (size_t)n >= 6 && !memcmp(buf, "error=", 6)) {
-            fprintf(stderr, "wmake-zones: %.*s", (int)(n - 6), buf + 6);
-            rc = 1;
-            break;
-        }
-        first = 0;
         if (n <= 0)
             break;
-        if (fwrite(buf, 1, (size_t)n, stdout) != (size_t)n || fflush(stdout) != 0) {
+        const char *from = buf;
+        size_t len = (size_t)n;
+        if (refused < 0) {
+            /* Os bytes do "error=" que chegaram antes ainda não saíram. */
+            size_t held = matched;
+            refused = wz_ipc_refused(&matched, buf, len);
+            if (refused < 0)
+                continue;
+            if (refused) {
+                out = stderr;
+                fputs("wmake-zones: ", stderr);
+                from += matched - held;
+                len -= matched - held;
+            } else if (fwrite("error=", 1, held, stdout) != held) {
+                rc = 1;
+                break;
+            }
+        }
+        if (fwrite(from, 1, len, out) != len || fflush(out) != 0) {
             rc = 1;
             break;
         }
     }
     close(fd);
-    return rc;
+    return refused == 1 ? 1 : rc;
 }
 
 /* Cliente: manda o comando ao serviço da sessão. */

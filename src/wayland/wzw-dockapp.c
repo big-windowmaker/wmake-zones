@@ -711,6 +711,7 @@ main(void)
      * evento de verdade volta o intervalo a 1 s: a recusa chega por uma
      * conexão aceita, que fecha em seguida. */
     int retry_ms = 1000, heard = 0;
+    size_t matched = 0;
     long retry_at = now_ms() + retry_ms;
 
     while (!a.quit) {
@@ -752,7 +753,7 @@ main(void)
             char buf[1024];
             ssize_t n;
             while ((n = read(efd, buf, sizeof buf)) > 0) {
-                if (!heard && strncmp(buf, "error=", n < 6 ? (size_t)n : 6) != 0) {
+                if (!heard && wz_ipc_refused(&matched, buf, (size_t)n) == 0) {
                     heard = 1;
                     retry_ms = 1000;
                 }
@@ -770,6 +771,7 @@ main(void)
         if (efd < 0 && now_ms() >= retry_at) {
             efd = wz_ipc_subscribe(ipc_path);
             heard = 0;
+            matched = 0;
             if (efd < 0) {
                 retry_ms = retry_ms < 30000 ? retry_ms * 2 : 60000;
                 retry_at = now_ms() + retry_ms;

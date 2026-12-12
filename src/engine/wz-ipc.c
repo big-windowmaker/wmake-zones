@@ -146,6 +146,16 @@ wz_ipc_subscribe(const char *path)
 }
 
 int
+wz_ipc_refused(size_t *matched, const char *buf, size_t n)
+{
+    static const char tag[] = "error=";
+    for (size_t i = 0; i < n && *matched < sizeof tag - 1; i++, ++*matched)
+        if (buf[i] != tag[*matched])
+            return 0;
+    return *matched == sizeof tag - 1 ? 1 : -1;
+}
+
+int
 wz_ipc_request(const char *path, const char *cmd, char *out, size_t outlen)
 {
     if (out && outlen)

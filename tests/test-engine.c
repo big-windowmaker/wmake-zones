@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include "wz-config.h"
 #include "wz-history.h"
+#include "wz-ipc.h"
 #include "wz-layout.h"
 #include "wz-scroll.h"
 #include "wz-tile.h"
@@ -392,6 +393,31 @@ test_fit(void)
     l = (wz_limits){ 0 };
     r = (wz_rect){ 0, 0, 800, 600 };
     CHECK(wz_fit(&r, &l) == WZ_FIT_OK, "sem limites");
+}
+
+/* A recusa de uma assinatura de eventos chega aos pedaços. */
+static void
+test_refusal(void)
+{
+    static const struct {
+        const char *chunks[4];
+        int want;
+    } cases[] = {
+        { { "error=assinantes demais\n" }, 1 },
+        { { "err", "or=assinantes demais\n" }, 1 },
+        { { "e", "rror", "=", "x\n" }, 1 },
+        { { "error=", "mais\n" }, 1 },
+        { { "{\"event\":\"layout\"}\n" }, 0 },
+        { { "err", "o", "{}\n" }, 0 },
+        { { "erro" }, -1 },
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        size_t matched = 0;
+        int got = -1;
+        for (int k = 0; k < 4 && cases[i].chunks[k]; k++)
+            got = wz_ipc_refused(&matched, cases[i].chunks[k], strlen(cases[i].chunks[k]));
+        CHECK(got == cases[i].want, "recusa em pedaços %zu: %d, esperado %d", i, got, cases[i].want);
+    }
 }
 
 static void
@@ -1206,6 +1232,7 @@ main(void)
     test_bsp();
     test_fit();
     test_ini();
+    test_refusal();
     printf("%d verificações, %d falhas\n", checks, failures);
     return failures ? 1 : 0;
 }
