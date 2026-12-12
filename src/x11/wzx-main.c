@@ -549,8 +549,12 @@ reset(void)
     char out[256];
     wz_ipc_request_session("zones off", out, sizeof out);
     wz_ipc_request_session("autotile off", out, sizeof out);
-    wz_ini_set(cfgp, "General", "Zones", "false");
-    wz_ini_set(cfgp, "General", "Autotile", "false");
+    if (wz_ini_set(cfgp, "General", "Zones", "false") != 0 ||
+        wz_ini_set(cfgp, "General", "Autotile", "false") != 0) {
+        fprintf(stderr, "wmake-zones: %s: %s\n", cfgp, _("Could not write the configuration file."));
+        free(cfgp);
+        return 1;
+    }
     if (wzx_snapping_marked(cfgp)) {
         if (system("wdwrite WindowMaker WindowSnapping YES >/dev/null 2>&1") == 0)
             wz_ini_set(cfgp, "State", "RestoreWindowSnapping", NULL);

@@ -27,12 +27,26 @@ free_closure(gpointer data, GClosure *c)
 
 /* ---- configuração -------------------------------------------------------- */
 
+/* O aviso de falha some na próxima gravação que der certo; os outros avisos
+ * (importado, padrões restaurados) ficam até serem lidos. */
+static void
+show_write(int rc)
+{
+    static gboolean failed;
+    if (!wzp.status)
+        return;
+    if (rc != 0)
+        gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+    else if (failed)
+        gtk_label_set_text(GTK_LABEL(wzp.status), _("Changes are applied at once."));
+    failed = rc != 0;
+}
+
 int
 wzp_set(const char *section, const char *key, const char *value)
 {
     int rc = wz_ini_set(wzp.path, section, key, value);
-    if (rc != 0 && wzp.status)
-        gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+    show_write(rc);
     return rc;
 }
 
@@ -597,8 +611,7 @@ on_fingers(GtkSpinButton *b, gpointer d)
         const char *const keys[] = { "Fingers", "OverviewFingers" };
         const char *const values[] = { fingers, overview };
         rc = wz_ini_set_many(wzp.path, "ScrollGestures", keys, values, 2);
-        if (rc != 0 && wzp.status)
-            gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+        show_write(rc);
     } else {
         rc = wzp_set_int("ScrollGestures", "Fingers", n);
     }
