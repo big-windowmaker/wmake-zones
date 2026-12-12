@@ -333,7 +333,21 @@ usage(void)
              "  scroll left|right|up|down|first|last|center|view-left|view-right\n"
              "                             Scrolling: focus a column or window, scroll\n"
              "  column next|previous|move-left|move-right|merge|split|width N%%|+|-\n"
-             "                             Scrolling: the active column\n"
+             "                             Scrolling: the active column; on wlmaker also\n"
+             "                             move left|right|first|last|N, join left|right,\n"
+             "                             center, full, expand, height N%%|+|-|auto|equal,\n"
+             "                             tabbed on|off|toggle\n"
+             "  workspace next|previous|first|last|N|NAME|list\n"
+             "                             wlmaker: go to a workspace; also\n"
+             "                             move-window|move-column with the same targets\n"
+             "                             or new|new-above, add above|below, move up|down,\n"
+             "                             to-monitor left|right|up|down, name NAME\n"
+             "  monitor focus|move-window|move-column left|right|up|down\n"
+             "                             wlmaker: focus the monitor on that side, or send\n"
+             "                             the active window or its column there\n"
+             "  overview [on|off|toggle]   wlmaker, Scrolling: all workspaces at a glance\n"
+             "  events                     wlmaker: one JSON line per change (mode, output,\n"
+             "                             workspace, layout, focus) until it quits\n"
              "  picker                     choose a zone with the keyboard\n"
              "  preview TREE               show a layout for a moment, e.g. \"H(2,1)\"\n"
              "  windows [-l|-d]            open windows (-l: monitor, zone and geometry;\n"
@@ -391,6 +405,62 @@ start_daemon(char **argv)
     return -1;
 }
 
+/* Copia os eventos do wlmaker para a saída até ele fechar a conexão. Uma
+ * recusa ("error=..." como primeira linha) vai para a saída de erro. */
+static int
+events(void)
+{
+    char *path = wz_ipc_path("wayland");
+    int fd = wz_ipc_subscribe(path);
+    free(path);
+    if (fd < 0) {
+        fprintf(stderr, "wmake-zones: %s\n", _("the service is not running"));
+        return 1;
+    }
+    char buf[4096];
+    size_t matched = 0;
+    int refused = -1, rc = 0;
+    FILE *out = stdout;
+    for (;;) {
+        struct pollfd p = { fd, POLLIN, 0 };
+        if (poll(&p, 1, -1) < 0 && errno != EINTR) {
+            rc = 1;
+            break;
+        }
+        ssize_t n = read(fd, buf, sizeof buf);
+        if (n < 0 && (errno == EAGAIN || errno == EINTR))
+            continue;
+        if (n < 0)
+            rc = 1;
+        if (n <= 0)
+            break;
+        const char *from = buf;
+        size_t len = (size_t)n;
+        if (refused < 0) {
+            /* Os bytes do "error=" que chegaram antes ainda não saíram. */
+            size_t held = matched;
+            refused = wz_ipc_refused(&matched, buf, len);
+            if (refused < 0)
+                continue;
+            if (refused) {
+                out = stderr;
+                fputs("wmake-zones: ", stderr);
+                from += matched - held;
+                len -= matched - held;
+            } else if (fwrite("error=", 1, held, stdout) != held) {
+                rc = 1;
+                break;
+            }
+        }
+        if (fwrite(from, 1, len, out) != len || fflush(out) != 0) {
+            rc = 1;
+            break;
+        }
+    }
+    close(fd);
+    return refused == 1 ? 1 : rc;
+}
+
 /* Cliente: manda o comando ao serviço da sessão. */
 static int
 client(int argc, char **argv)
@@ -399,6 +469,8 @@ client(int argc, char **argv)
         usage();
         return 0;
     }
+    if (argc == 2 && !strcmp(argv[1], "events"))
+        return events();
     char cmd[WZ_IPC_MAX] = "";
     for (int i = 1; i < argc; i++) {
         if (i > 1)
@@ -477,11 +549,18 @@ reset(void)
     char out[256];
     wz_ipc_request_session("zones off", out, sizeof out);
     wz_ipc_request_session("autotile off", out, sizeof out);
-    wz_ini_set(cfgp, "General", "Zones", "false");
-    wz_ini_set(cfgp, "General", "Autotile", "false");
+    int written = wz_ini_set(cfgp, "General", "Zones", "false") == 0 &&
+                  wz_ini_set(cfgp, "General", "Autotile", "false") == 0;
+    /* O WindowSnapping fica nos padrões do Window Maker: volta mesmo sem
+     * conseguir gravar o arquivo do wmake-zones. */
     if (wzx_snapping_marked(cfgp)) {
         if (system("wdwrite WindowMaker WindowSnapping YES >/dev/null 2>&1") == 0)
             wz_ini_set(cfgp, "State", "RestoreWindowSnapping", NULL);
+    }
+    if (!written) {
+        fprintf(stderr, "wmake-zones: %s: %s\n", cfgp, _("Could not write the configuration file."));
+        free(cfgp);
+        return 1;
     }
     free(cfgp);
     printf("wmake-zones: %s\n", _("Zones and Auto Tiling are off; Window Maker is back to normal."));

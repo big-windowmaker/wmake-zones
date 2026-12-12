@@ -568,9 +568,12 @@ wz_config_defaults(wz_config *c)
     c->click[3] = WZ_CLICK_CYCLE;
     c->tile = (wz_tile_params){ .algo = WZ_TILE_MASTER, .master_ratio = 0.6, .nmaster = 1,
                                 .master_pos = WZ_POS_LEFT, .gap_in = 6, .gap_out = 6, .smart_gaps = 1 };
-    c->scroll_p = (wz_scroll_params){ .width_pct = 50, .widths = { 25, 33, 50, 66, 75, 100 }, .nwidths = 6,
+    c->scroll_p = (wz_scroll_params){ .width_pct = 50, .widths = { 25, 33, 50, 67, 75, 100 }, .nwidths = 6,
                                       .gap_in = 6, .gap_out = 6, .insert = WZ_SCROLL_INSERT_COLUMN,
                                       .align = WZ_SCROLL_ALIGN_LEFT };
+    c->live = (wz_scroll_live){ .dynamic = 1, .edge_scroll = 1, .gestures = 1, .fingers = 3,
+                                .overview_fingers = 4, .natural = 1, .inertia = 1, .sensitivity = 1.0,
+                                .distance = 300, .duration_ms = 160, .overview = 1, .zoom_pct = 50 };
     c->theme = wz_xstrdup("auto");
     c->highlight = WZ_COLOR_AUTO;
     c->opacity = 35;
@@ -656,6 +659,100 @@ parse_color(const char *v, unsigned def)
     char *end;
     unsigned long n = strtoul(v + 1, &end, 16);
     return *end ? def : (unsigned)n;
+}
+
+static void
+bad_value(wz_config *c, const char *sec, const char *k, const char *v)
+{
+    if (c->problem)
+        return;
+    size_t len = strlen(sec) + strlen(k) + strlen(v) + 16;
+    c->problem = malloc(len);
+    if (c->problem)
+        snprintf(c->problem, len, "[%s] %s = %s", sec, k, v);
+}
+
+static void
+live_bool(wz_config *c, int *out, const char *sec, const char *k, const char *v)
+{
+    if (parse_bool(v, 0) != parse_bool(v, 1))
+        bad_value(c, sec, k, v);
+    else
+        *out = parse_bool(v, 0);
+}
+
+static void
+live_int(wz_config *c, int *out, int lo, int hi, const char *sec, const char *k, const char *v)
+{
+    char *end;
+    long n = strtol(v, &end, 10);
+    if (end == v || *end || n < lo || n > hi)
+        bad_value(c, sec, k, v);
+    else
+        *out = (int)n;
+}
+
+/* Seções que só o wlmaker usa. Um valor inválido fica em c->problem: quem
+ * relê o arquivo com a sessão aberta mantém a configuração de antes. */
+static void
+load_live(wz_config *c, const char *sec, const char *k, const char *v)
+{
+    wz_scroll_live *l = &c->live;
+    if (!strcmp(sec, "DynamicWorkspaces")) {
+        if (!strcmp(k, "Enabled"))
+            live_bool(c, &l->dynamic, sec, k, v);
+    } else if (!strcmp(sec, "ScrollGestures")) {
+        if (!strcmp(k, "Enabled"))
+            live_bool(c, &l->gestures, sec, k, v);
+        else if (!strcmp(k, "Fingers"))
+            live_int(c, &l->fingers, 3, 5, sec, k, v);
+        else if (!strcmp(k, "OverviewFingers"))
+            live_int(c, &l->overview_fingers, 3, 5, sec, k, v);
+        else if (!strcmp(k, "Natural"))
+            live_bool(c, &l->natural, sec, k, v);
+        else if (!strcmp(k, "Inertia"))
+            live_bool(c, &l->inertia, sec, k, v);
+        else if (!strcmp(k, "Distance"))
+            live_int(c, &l->distance, 50, 2000, sec, k, v);
+        else if (!strcmp(k, "Sensitivity")) {
+            char *end;
+            double d = wz_strtod(v, &end);
+            if (end == v || *end || !(d >= 0.1 && d <= 10))
+                bad_value(c, sec, k, v);
+            else
+                l->sensitivity = d;
+        }
+    } else if (!strcmp(sec, "ScrollAnimations")) {
+        if (!strcmp(k, "Profile")) {
+            static const struct { const char *name; int ms; } profiles[] = {
+                { "off", 0 }, { "economy", 90 }, { "balanced", 160 }, { "fluid", 260 },
+            };
+            for (size_t i = 0; i < sizeof profiles / sizeof profiles[0]; i++)
+                if (!strcmp(v, profiles[i].name)) {
+                    l->duration_ms = profiles[i].ms;
+                    return;
+                }
+            bad_value(c, sec, k, v);
+        }
+    } else if (!strcmp(sec, "ScrollOverview")) {
+        if (!strcmp(k, "Enabled"))
+            live_bool(c, &l->overview, sec, k, v);
+        else if (!strcmp(k, "HotCorner"))
+            live_bool(c, &l->hot_corner, sec, k, v);
+        else if (!strcmp(k, "Zoom"))
+            live_int(c, &l->zoom_pct, 20, 80, sec, k, v);
+    } else if (!strcmp(sec, "ScrollKeys")) {
+        if (!strcmp(k, "Profile")) {
+            if (!strcmp(v, "default"))
+                l->keys = WZ_KEYS_DEFAULT;
+            else if (!strcmp(v, "niri"))
+                l->keys = WZ_KEYS_NIRI;
+            else if (!strcmp(v, "niri-ws"))
+                l->keys = WZ_KEYS_NIRI_WS;
+            else
+                bad_value(c, sec, k, v);
+        }
+    }
 }
 
 static void
@@ -760,6 +857,26 @@ load_cb(const char *sec, const char *k, const char *v, void *ud)
             p->insert = !strcmp(v, "stack") ? WZ_SCROLL_INSERT_STACK : WZ_SCROLL_INSERT_COLUMN;
         else if (!strcmp(k, "Align"))
             p->align = !strcmp(v, "center") ? WZ_SCROLL_ALIGN_CENTER : WZ_SCROLL_ALIGN_LEFT;
+        else if (!strcmp(k, "EdgeScroll"))
+            live_bool(c, &c->live.edge_scroll, sec, k, v);
+        else if (!strcmp(k, "Monitors")) {
+            if (!strcmp(v, "joined") || !strcmp(v, "separate"))
+                c->live.joined = *v == 'j';
+            else
+                bad_value(c, sec, k, v);
+        }
+        else if (!strcmp(k, "CenterFocused")) {
+            if (!strcmp(v, "never"))
+                p->centering = WZ_CENTER_NEVER;
+            else if (!strcmp(v, "on-overflow"))
+                p->centering = WZ_CENTER_OVERFLOW;
+            else if (!strcmp(v, "always"))
+                p->centering = WZ_CENTER_ALWAYS;
+            else
+                bad_value(c, sec, k, v);
+        }
+    } else if (!strcmp(sec, "DynamicWorkspaces") || !strncmp(sec, "Scroll", 6)) {
+        load_live(c, sec, k, v);
     } else if (!strcmp(sec, "Dockapp")) {
         static const char *const keys[4] = { "LeftClick", "MiddleClick", "RightClick", "Wheel" };
         for (int i = 0; i < 4; i++)
@@ -865,6 +982,7 @@ wz_config_free(wz_config *c)
     free(c->layout);
     free(c->drag_layouts);
     free(c->drag_modifier);
+    free(c->problem);
     free(c->theme);
     for (int i = 0; i < WZ_KEY_N; i++)
         free(c->keys[i]);

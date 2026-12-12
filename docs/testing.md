@@ -3,7 +3,9 @@
 ```sh
 meson test -C build                 # núcleo + X11 funcional (skip sem as ferramentas)
 WLMAKER=/caminho/wlmaker tests/wayland-functional.sh build
+WLMAKER=/caminho/wlmaker tests/wayland-strip.py [CASO...]
 tests/perf-x11.sh build             # medições (não é um teste de passa/falha)
+WLMAKER=/caminho/wlmaker tests/perf-wayland.py   # o mesmo na Rolagem do wlmaker
 ```
 
 ## Núcleo (`tests/test-engine.c`)
@@ -124,6 +126,29 @@ ele, não para o seletor (sem o swaylock, pulado).
 * Núcleo: `test_scroll` com 3000 operações aleatórias (inserir, tirar,
   focar, mover, juntar, separar, rolar) e as invariantes da faixa
   verificadas a cada sete.
+
+## Faixa contínua no wlmaker (0.6)
+
+`tests/wayland-strip.py` (67 casos, suíte `wayland` do meson; precisa de um
+wlmaker com a faixa, senão pula): larguras que não mudam ao abrir, coluna
+parcial recortada, foco e visualização ao fechar, grupos, abas, larguras
+predefinidas e fixas, maximizar, tela cheia, minimizar, diálogos e janelas
+de tamanho fixo fora da faixa, R → Z → R e R → desligado → R, comandos e
+fechamento no meio da animação, cliente lento sem vaivém de configures,
+configuração ao vivo (a inválida é recusada), `--reset`, cliques, arrastos
+e redimensionamento, dois monitores, monitor que sai e volta, escala
+fracionária, áreas dinâmicas (com `ext-workspace-v1`), gestos falsos
+(`LD_PRELOAD`), visão geral (teclas, cliques, arrastos, canto ativo,
+nenhum quadro parada), os atalhos do niri, eventos do socket e memória numa sessão longa.
+
+Com ASan e UBSan (`-fsanitize=address,undefined`), 66 casos passam sem
+erro; o da memória pula, porque a quarentena do ASan infla o Rss. Na sessão
+longa, o Rss que cresce até 4 MiB é uma falha conhecida (`TODO`) só com o
+cairo 1.18.6 carregado pelo wlmaker; acima disso, ou qualquer outro erro do
+caso, continua falha. Esse cairo erra a busca
+das fontes "toy" no cache (commit 46d1e26c) e recria uma fonte a cada
+texto desenhado até guardar 256: na Rolagem, o Rss subiu 3,5 MiB e
+parou. Com essa linha desfeita num libcairo local, o caso passa.
 
 ## Valgrind (Memcheck)
 

@@ -346,7 +346,8 @@ echo "# PSS do serviço: ${pss} KiB"
 check "PSS do serviço abaixo de 8 MiB (${pss} KiB)" '[ "$pss" -lt 8192 ]'
 
 "$WZ" zones off >/dev/null
-sleep 1
+# Sai depois de devolver o WindowSnapping (wdwrite): sob carga, mais de 1 s.
+for _ in $(seq 1 100); do kill -0 "$ZP" 2>/dev/null || break; sleep 0.1; done
 check "zones off: o serviço sai sozinho" '! kill -0 $ZP 2>/dev/null'
 check "zones off: WindowSnapping do usuário de volta" '[ "$(wdread WindowMaker WindowSnapping)" = YES ]'
 check "nenhum overlay esquecido" '[ "$(overlay_count)" -eq 0 ]'

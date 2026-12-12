@@ -5,6 +5,40 @@ Medições da versão 0.3.0, de 2026-11-05, num Xvfb 1920×1080 com o Window Mak
 wlroots com o renderizador pixman (`tests/wayland-functional.sh` e os
 roteiros da mesma pasta). Valores do ambiente de teste, não de hardware real.
 
+## 0.6.0 (2026-12-10): faixa contínua no wlmaker
+
+Ryzen 7 5700G, Xvfb, backend X11 do wlroots com o pixman, janelas GTK 3 de
+uma coluna cada, sem animação. Os pacotes do wlmaker são os do CI (-15 com a
+0.5.3, -16 com a 0.6.0), em duas rodadas alternadas com a mesma carga:
+
+| PSS do wlmaker (MiB), janelas | 1 | 10 | 50 | 100 | 250 |
+|---|---|---|---|---|---|
+| Rolagem, 0.5.3 | 10,9 | 15,1–15,2 | 25,2 | 37,2 | 68,4–68,5 |
+| Rolagem, 0.6.0 | 11,0–11,1 | 14,8–14,9 | 25,2–25,3 | 36,1–36,2 | 67,1–67,2 |
+| Zones desligado, 0.5.3 | 10,2 | 13,0 | 20,8–20,9 | 30,7 | 59,7–59,8 |
+| Zones desligado, 0.6.0 | 10,3 | 13,1–13,2 | 21,1–21,2 | 31,1–31,2 | 60,8–60,9 |
+
+| CPU do wlmaker (ms), janelas | 1 | 10 | 50 | 100 | 250 |
+|---|---|---|---|---|---|
+| Abrir uma janela na Rolagem, 0.5.3 | 2,4–2,6 | 1,4 | 1,8 | 3,6 | 7,6–7,8 |
+| Abrir uma janela na Rolagem, 0.6.0 | 2,2–2,3 | 1,2 | 1,0 | 1,2 | 1,7–1,8 |
+| Ir de uma ponta da faixa à outra, 0.5.3 | 0,05 | 0,5 | 0,9–1,0 | 1,6–1,7 | 3,8 |
+| Ir de uma ponta da faixa à outra, 0.6.0 | 0,05 | 0,9 | 1,3–1,4 | 2,0 | 3,7–3,8 |
+
+Ir de uma ponta à outra custa mais com poucas janelas porque a coluna parcial
+passa a ser desenhada. Em repouso, zero CPU e zero trocas de contexto em 10 s,
+em todos os tamanhos e nas duas versões.
+
+O que só existe na 0.6.0 (`tests/perf-wayland.py`, CPU do wlmaker por comando):
+
+| Comando (ms), janelas | 1 | 5 | 10 | 25 | 50 | 100 | 250 |
+|---|---|---|---|---|---|---|---|
+| Trocar de área na Rolagem | 0,5 | 0,6 | 0,7 | 0,8 | 1,2 | 1,6–1,9 | 3,5–4,2 |
+| Abrir ou fechar a visão geral | 0,7 | 1,1 | 1,1 | 1,2–1,3 | 1,5 | 2,1–2,2 | 3,6–4,0 |
+
+Na Rolagem, a mediana da resposta no socket fica abaixo de 1 ms e o pior caso em
+4,4 ms, com 250 janelas. Os números não incluem a GPU: o pixman desenha na CPU.
+
 ## 0.5.0 (2026-11-24): Rolagem e memória por modo
 
 Medido com `tests/perf-x11.sh` na mesma máquina, duas a três execuções de

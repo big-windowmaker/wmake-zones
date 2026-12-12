@@ -25,6 +25,13 @@ int wz_ipc_peer_ok(int fd);           /* mesmo uid? */
 /* Manda um comando e lê a resposta (até a linha vazia). 0 = ok, -1 sem
  * daemon. */
 int wz_ipc_request(const char *path, const char *cmd, char *out, size_t outlen);
+/* Assina os eventos do wlmaker: uma linha JSON por mudança chega no fd
+ * devolvido (sem bloqueio, fechado pelo servidor ao sair). -1 sem serviço. */
+int wz_ipc_subscribe(const char *path);
+/* Uma assinatura recusada começa por "error=", que pode chegar aos pedaços:
+ * matched (0 na conexão nova) conta os bytes dele já vistos. 1 = recusa,
+ * 0 = eventos, -1 = ainda não dá para saber. */
+int wz_ipc_refused(size_t *matched, const char *buf, size_t n);
 /* Servidor: lê o pedido de um cliente aceito (até 100 ms por um mudo). */
 int wz_ipc_read_request(int fd, char *line, size_t len);
 /* Servidor: apaga o socket só se ainda for o dele (mine = stat do bind). */

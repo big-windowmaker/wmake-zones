@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: GPL-2.0-or-later
-.TH WMAKE-ZONES 1 "2026-11-05" "wmake-zones 0.2.0" "User Commands"
+.TH WMAKE-ZONES 1 "2026-12-12" "wmake-zones 0.6.0" "User Commands"
 .SH NAME
 wmake-zones \- window zones and automatic tiling for Window Maker and wlmaker
 .SH SYNOPSIS
@@ -128,6 +128,65 @@ Scrolling: the active column. It changes places with its neighbour, joins
 the column on the left (merge), lets the active window out into a column of
 its own (split) or gets a width (a percentage of the screen, the next or
 previous width of the cycle).
+In wlmaker also
+.BR "move left" | right | first | last | \fIN\fR,
+.BR "join left" | right
+(into the column on that side, or out of its own towards it),
+.B center
+(scroll it to the middle),
+.B full
+(the whole width; a second time, back to the width before),
+.B expand
+(the width left beside the other columns in view),
+.BR "height \fIN\fR%" | + | \- | auto | equal
+for the active window of a column, and
+.BR tabbed " " on | off | toggle
+(one window of the column in view, with a bar of tabs).
+.TP
+.BR workspace " " next | previous | first | last | \fIN\fR | \fINAME\fR | list
+wlmaker: go to a workspace, or list them (output, number, shown, current,
+named, windows and name, separated by tabs).
+.B "workspace move-window"
+and
+.B "workspace move-column"
+take the same targets, plus
+.B new
+(a new workspace below) and
+.B new-above
+(a new one above), and send the active window or its whole column there,
+the focus with it.
+.BR "workspace add" " " above | below ,
+.BR "workspace move" " " up | down ,
+.BI "workspace to-monitor " direction
+and
+.BI "workspace name " name
+create, reorder, move and name the dynamic workspaces; a named workspace
+stays when it is empty.
+.TP
+.BR monitor " " focus | move-window | move-column " " left | right | up | down
+wlmaker: focus the next monitor, or send the active window or its column
+there.
+.TP
+.BR overview " " on | off | toggle
+wlmaker, Scrolling: every workspace at once, with the live windows; a click
+or Enter goes to a window, dragging moves windows and columns between
+workspaces, Esc closes.
+.TP
+.B events
+wlmaker: one JSON line per change, such as
+.BR {"event":"layout"} ,
+until the compositor quits.
+The kinds are
+.BR mode ,
+.BR output ,
+.BR workspace ,
+.B layout
+(the columns of a strip) and
+.B focus
+(the keyboard went to another surface).
+Up to four clients listen at once; each line says what changed, and
+.B status
+says how it is now.
 .TP
 .BR zones " " on | off | toggle
 Snap zones while dragging.
@@ -192,6 +251,7 @@ Open the zone editor or the preferences, optionally at a page:
 .BR general ,
 .BR zones ,
 .BR tiling ,
+.BR scroll ,
 .BR monitors ,
 .BR appearance ,
 .BR keys ,

@@ -89,7 +89,7 @@ drag_title() { # título dx dy passos [tecla]
 }
 
 
-onscreen() { [ "$(box "$1" | cut -d, -f1)" -lt 1024 ]; }
+onscreen() { local bx by bw bh; IFS=, read -r bx by bw bh <<<"$(box "$1")"; [ "$bx" -lt 1024 ] && [ $((bx + bw)) -gt 0 ]; }
 st() { "$WZ" status; }
 widths() { st | sed -n 's/^widths=//p' | head -1; }
 click_title() { local bx by bw bh; IFS=, read -r bx by bw bh <<<"$(box "$1")"; xdotool mousemove $((bx + 60)) $((by + 9)) click 1; sleep 0.5; }
@@ -143,7 +143,7 @@ open_win e
 open_win f
 sleep 1
 PK=0; for w in a b c d e f; do onscreen $w || PK=$((PK + 1)); done
-check "seis colunas, estacionadas fora da tela ($PK)" 'st | grep -q "columns=6" && [ "$PK" -ge 3 ]'
+check "seis colunas, as que não cabem fora da tela ($PK)" 'st | grep -q "columns=6" && [ "$PK" -ge 3 ]'
 check "a ativa (f) na tela" 'onscreen f'
 "$WZ" scroll first >/dev/null; sleep 1
 ACT=$(st | sed -n 's/^active=//p')

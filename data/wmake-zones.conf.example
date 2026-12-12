@@ -39,6 +39,65 @@ Gap=6
 OuterGap=6
 SmartGaps=true
 
+[Scroll]
+# Rolagem: as janelas viram colunas de uma faixa mais larga que a tela.
+# Largura de uma coluna nova (% da área útil) e o ciclo de larguras.
+Width=50
+Widths=25,33,50,67,75,100
+# Janela nova: column (coluna nova ao lado da ativa) ou stack (embaixo dela).
+Insert=column
+# Colunas que não enchem a tela: left ou center.
+Align=left
+Gap=6
+OuterGap=6
+# Só no wlmaker: never (rola o mínimo), on-overflow (centraliza quando a
+# coluna não cabe ao lado da anterior) ou always.
+CenterFocused=never
+# Só no wlmaker, com vários monitores: separate (uma faixa em cada, que rola
+# sozinha) ou joined (uma faixa só: as colunas seguem inteiras de um monitor
+# para o outro, e as áreas de trabalho trocam em todos de uma vez).
+Monitors=separate
+# Só no wlmaker: arrastar uma janela até a borda rola a faixa.
+EdgeScroll=true
+
+# As seções abaixo só valem no wlmaker. Um valor inválido nelas é recusado
+# inteiro: a sessão continua com a configuração anterior e o "status" diz qual
+# chave está errada.
+[DynamicWorkspaces]
+# Na Rolagem: sempre uma área de trabalho vazia no fim de cada monitor; a que
+# esvazia some (se não tiver nome nem estiver à vista).
+Enabled=true
+
+[ScrollGestures]
+Enabled=true
+# Dedos que rolam a faixa (para o lado) e trocam de área (para cima e baixo).
+Fingers=3
+# Dedos que abrem e fecham a visão geral.
+OverviewFingers=4
+# true: a faixa segue os dedos.
+Natural=true
+Inertia=true
+Sensitivity=1.0
+# px de deslize até a área de trabalho vizinha.
+Distance=300
+
+[ScrollAnimations]
+# off, economy, balanced ou fluid.
+Profile=balanced
+
+[ScrollOverview]
+Enabled=true
+# O canto superior esquerdo abre e fecha a visão geral.
+HotCorner=false
+# Tamanho das áreas na visão geral, % da tela (20 a 80).
+Zoom=50
+
+[ScrollKeys]
+# Atalhos somados aos do Config.plist do wlmaker (uma tecla que ele já usa
+# fica como está): default (nenhum), niri (os do niri) ou niri-ws (os do niri
+# e Alt+W, Alt+S para a área de trabalho acima e abaixo).
+Profile=default
+
 [Appearance]
 # auto = cor da barra de título do tema do Window Maker
 Highlight=auto

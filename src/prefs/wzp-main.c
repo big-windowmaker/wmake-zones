@@ -5,8 +5,8 @@
  * A seção Geral basta para o uso comum (ligar as zonas e escolher o layout);
  * o resto fica nas outras seções.
  *
- *   wmake-zones-prefs [--general|--zones|--tiling|--monitors|--appearance|
- *                      --keys|--rules|--advanced|--editor|--about]
+ *   wmake-zones-prefs [--general|--zones|--tiling|--scroll|--monitors|
+ *                      --appearance|--keys|--rules|--advanced|--editor|--about]
  */
 #define _GNU_SOURCE
 #include "wzp.h"
@@ -27,19 +27,35 @@ free_closure(gpointer data, GClosure *c)
 
 /* ---- configuração -------------------------------------------------------- */
 
-void
-wzp_set(const char *section, const char *key, const char *value)
+/* O aviso de falha some na próxima gravação que der certo; os outros avisos
+ * (importado, padrões restaurados) ficam até serem lidos. */
+static void
+show_write(int rc)
 {
-    if (wz_ini_set(wzp.path, section, key, value) != 0 && wzp.status)
+    static gboolean failed;
+    if (!wzp.status)
+        return;
+    if (rc != 0)
         gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+    else if (failed)
+        gtk_label_set_text(GTK_LABEL(wzp.status), _("Changes are applied at once."));
+    failed = rc != 0;
 }
 
-void
+int
+wzp_set(const char *section, const char *key, const char *value)
+{
+    int rc = wz_ini_set(wzp.path, section, key, value);
+    show_write(rc);
+    return rc;
+}
+
+int
 wzp_set_int(const char *section, const char *key, int v)
 {
     char b[32];
     g_snprintf(b, sizeof b, "%d", v);
-    wzp_set(section, key, b);
+    return wzp_set(section, key, b);
 }
 
 void
@@ -70,11 +86,50 @@ wzp_request(const char *cmd, char *out, size_t len)
     return wz_ipc_request_session(cmd, out, len);
 }
 
+/* O wlmaker não relê um arquivo com valor inválido nas seções da Rolagem
+ * (load_live em wz-config.c): sem este aviso, nada do que se muda aqui vale. */
+static GtkWidget *problem_bar, *problem_label;
+
+static void
+show_problem(void)
+{
+    if (!problem_bar)
+        return;
+    wz_config c;
+    wz_config_defaults(&c);
+    wz_config_load(&c, wzp.path);
+    if (c.problem) {
+        char *m = g_strdup_printf(_("Invalid value in the configuration file: %s. Until it is fixed, wlmaker keeps "
+                                    "the settings it had and ignores the changes made here."),
+                                  c.problem);
+        gtk_label_set_text(GTK_LABEL(problem_label), m);
+        g_free(m);
+    }
+    gtk_widget_set_visible(problem_bar, c.problem != NULL);
+    wz_config_free(&c);
+}
+
 void
 wzp_reload_daemon(void)
 {
     char out[64];
     wzp_request("reload", out, sizeof out);
+    show_problem();
+}
+
+static void
+on_problem_default(GtkInfoBar *bar, int response, gpointer d)
+{
+    wz_config c;
+    wz_config_defaults(&c);
+    wz_config_load(&c, wzp.path);
+    char sec[64], key[64];
+    /* c.problem é "[seção] chave = valor" (bad_value). */
+    if (c.problem && sscanf(c.problem, "[%63[^]]] %63[^ =]", sec, key) == 2)
+        wzp_set(sec, key, NULL);
+    wz_config_free(&c);
+    wzp_reload_config();
+    wzp_reload_daemon();
 }
 
 const char *
@@ -124,6 +179,28 @@ label(const char *t)
     GtkWidget *l = gtk_label_new(t);
     gtk_label_set_xalign(GTK_LABEL(l), 0);
     return l;
+}
+
+/* Um rótulo na primeira coluna de uma grade dá nome ao controle ao lado, para o leitor de tela. */
+static void
+name_controls(GtkWidget *w, gpointer unused)
+{
+    (void)unused;
+    if (GTK_IS_GRID(w)) {
+        GList *kids = gtk_container_get_children(GTK_CONTAINER(w));
+        for (GList *k = kids; k; k = k->next) {
+            int col, row;
+            gtk_container_child_get(GTK_CONTAINER(w), k->data, "left-attach", &col, "top-attach", &row, NULL);
+            GtkWidget *control = gtk_grid_get_child_at(GTK_GRID(w), 1, row);
+            if (col == 0 && GTK_IS_LABEL(k->data) && control && !GTK_IS_LABEL(control)) {
+                gtk_label_set_mnemonic_widget(GTK_LABEL(k->data), control);
+                atk_object_set_name(gtk_widget_get_accessible(control), gtk_label_get_text(GTK_LABEL(k->data)));
+            }
+        }
+        g_list_free(kids);
+    }
+    if (GTK_IS_CONTAINER(w))
+        gtk_container_foreach(GTK_CONTAINER(w), name_controls, NULL);
 }
 
 typedef struct {
@@ -519,6 +596,46 @@ on_widths_out(GtkWidget *e, GdkEvent *ev, gpointer d)
     return FALSE;
 }
 
+/* O gesto da visão geral (OverviewFingers) só vale com outro número de
+ * dedos (swipe.c do wlmaker): escolher o número dele troca os dois. */
+static void
+on_fingers(GtkSpinButton *b, gpointer d)
+{
+    wz_scroll_live *l = &wzp.cfg.live;
+    /* Os dois números como estão no arquivo: uma importação o troca sem
+     * recarregar a janela. */
+    wz_config now;
+    wz_config_defaults(&now);
+    wz_config_load(&now, wzp.path);
+    l->fingers = now.live.fingers;
+    l->overview_fingers = now.live.overview_fingers;
+    wz_config_free(&now);
+    int n = gtk_spin_button_get_value_as_int(b), swap = n == l->overview_fingers, rc;
+    if (swap) {
+        /* As duas numa gravação só: o wlmaker nunca lê as duas iguais. */
+        char fingers[16], overview[16];
+        g_snprintf(fingers, sizeof fingers, "%d", n);
+        g_snprintf(overview, sizeof overview, "%d", l->fingers);
+        const char *const keys[] = { "Fingers", "OverviewFingers" };
+        const char *const values[] = { fingers, overview };
+        rc = wz_ini_set_many(wzp.path, "ScrollGestures", keys, values, 2);
+        show_write(rc);
+    } else {
+        rc = wzp_set_int("ScrollGestures", "Fingers", n);
+    }
+    if (rc != 0) {
+        /* O arquivo ficou como estava: o controle volta ao que ele diz. */
+        g_signal_handlers_block_by_func(b, on_fingers, d);
+        gtk_spin_button_set_value(b, l->fingers);
+        g_signal_handlers_unblock_by_func(b, on_fingers, d);
+        return;
+    }
+    if (swap)
+        l->overview_fingers = l->fingers;
+    l->fingers = n;
+    wzp_reload_daemon();
+}
+
 static GtkWidget *
 page_scroll(void)
 {
@@ -557,8 +674,72 @@ page_scroll(void)
     gtk_grid_attach(GTK_GRID(g2), label(_("Margin at the screen edges (px):")), 0, 1, 1, 1);
     gtk_grid_attach(GTK_GRID(g2), spin("Scroll", "OuterGap", wzp.cfg.scroll_p.gap_out, 0, 64), 1, 1, 1, 1);
     gtk_box_pack_start(GTK_BOX(box), frame(_("Spacing"), g2), FALSE, FALSE, 0);
+    const wz_scroll_live *l = &wzp.cfg.live;
+    GtkWidget *g3 = grid();
+    static const char *const monitors[] = { "separate", N_("Each one scrolls on its own"), "joined",
+                                            N_("Together: the strip goes on from one to the next"), NULL };
+    GtkWidget *mon = combo("Scroll", "Monitors", l->joined ? "joined" : "separate", monitors);
+    gtk_widget_set_tooltip_text(mon, _("Together, every monitor holds whole columns, and workspaces change on all of "
+                                       "them at once"));
+    gtk_grid_attach(GTK_GRID(g3), label(_("With several monitors:")), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), mon, 1, 0, 1, 1);
+    static const char *const centers[] = { "never",       N_("Only as far as needed"),
+                                           "on-overflow", N_("Centered when it does not fit beside the previous one"),
+                                           "always",      N_("Always centered"),
+                                           NULL };
+    static const char *const center_ids[] = { "never", "on-overflow", "always" };
+    gtk_grid_attach(GTK_GRID(g3), label(_("Scrolling to the active column:")), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("Scroll", "CenterFocused", center_ids[wzp.cfg.scroll_p.centering], centers),
+                    1, 1, 1, 1);
+    static const char *const profiles[] = { "off",      N_("None"),     "economy", N_("Short"),
+                                            "balanced", N_("Balanced"), "fluid",   N_("Smooth"),
+                                            NULL };
+    /* O arquivo guarda o perfil só como duração (wz-config.c). */
+    const char *profile = "fluid";
+    if (l->duration_ms == 0)
+        profile = "off";
+    else if (l->duration_ms <= 90)
+        profile = "economy";
+    else if (l->duration_ms <= 160)
+        profile = "balanced";
+    gtk_grid_attach(GTK_GRID(g3), label(_("Animations:")), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("ScrollAnimations", "Profile", profile, profiles), 1, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), label(_("Fingers on the touchpad:")), 0, 3, 1, 1);
+    GtkWidget *fingers = gtk_spin_button_new_with_range(3, 5, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(fingers), l->fingers);
+    g_signal_connect(fingers, "value-changed", G_CALLBACK(on_fingers), NULL);
+    gtk_grid_attach(GTK_GRID(g3), fingers, 1, 3, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Swipe on the touchpad to scroll and change workspaces"), "ScrollGestures", "Enabled",
+                          l->gestures, NULL),
+                    0, 4, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Natural direction: the strip follows the fingers"), "ScrollGestures", "Natural",
+                          l->natural, NULL),
+                    0, 5, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Scroll when a window is dragged to the screen edge"), "Scroll", "EdgeScroll",
+                          l->edge_scroll, NULL),
+                    0, 6, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Keep one empty workspace at the end"), "DynamicWorkspaces", "Enabled", l->dynamic,
+                          _("Workspaces are added and removed as windows need them")),
+                    0, 7, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Overview of all workspaces"), "ScrollOverview", "Enabled", l->overview, NULL),
+                    0, 8, 2, 1);
+    gtk_grid_attach(GTK_GRID(g3),
+                    check(_("Open the overview from the top left corner"), "ScrollOverview", "HotCorner",
+                          l->hot_corner, NULL),
+                    0, 9, 2, 1);
+    static const char *const keys[] = { "default", N_("Big WindowMaker"), "niri", N_("Big WindowMaker and niri"),
+                                        "niri-ws", N_("Also Alt+W and Alt+S to change workspaces"), NULL };
+    static const char *const key_ids[] = { "default", "niri", "niri-ws" };
+    gtk_grid_attach(GTK_GRID(g3), label(_("Keyboard shortcuts:")), 0, 10, 1, 1);
+    gtk_grid_attach(GTK_GRID(g3), combo("ScrollKeys", "Profile", key_ids[l->keys], keys), 1, 10, 1, 1);
+    gtk_box_pack_start(GTK_BOX(box), frame(_("Wayland session"), g3), FALSE, FALSE, 0);
     GtkWidget *n = label(_("Windows become columns of a strip wider than the screen; opening one adds a column next to "
-                           "the active one without resizing the others. Only whole columns are shown; the others wait "
+                           "the active one without resizing the others. On X11 only whole columns are shown; the others wait "
                            "beside the screen, and focusing one scrolls to it. Super+Alt+arrows change the focus, "
                            "Super+Shift+arrows move the column, Super+Ctrl+= and Super+Ctrl+- change its width, "
                            "Super+Ctrl+Home/End go to the first or last column."));
@@ -1411,6 +1592,16 @@ build(const char *first)
     gtk_container_add(GTK_CONTAINER(ssw), strip);
     gtk_container_add(GTK_CONTAINER(sframe), ssw);
     gtk_box_pack_start(GTK_BOX(v), sframe, FALSE, FALSE, 0);
+    problem_bar = gtk_info_bar_new_with_buttons(_("_Use the default"), GTK_RESPONSE_ACCEPT, NULL);
+    gtk_info_bar_set_message_type(GTK_INFO_BAR(problem_bar), GTK_MESSAGE_WARNING);
+    problem_label = gtk_label_new(NULL);
+    gtk_label_set_line_wrap(GTK_LABEL(problem_label), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(problem_label), 0);
+    gtk_container_add(GTK_CONTAINER(gtk_info_bar_get_content_area(GTK_INFO_BAR(problem_bar))), problem_label);
+    g_signal_connect(problem_bar, "response", G_CALLBACK(on_problem_default), NULL);
+    gtk_widget_show_all(problem_bar);
+    gtk_widget_set_no_show_all(problem_bar, TRUE);
+    gtk_box_pack_start(GTK_BOX(v), problem_bar, FALSE, FALSE, 0);
     wzp.stack = gtk_stack_new();
     GtkWidget *group = NULL;
     GtkWidget *first_btn = NULL;
@@ -1431,6 +1622,7 @@ build(const char *first)
         g_signal_connect(b, "toggled", G_CALLBACK(on_section), GINT_TO_POINTER((int)i));
         gtk_box_pack_start(GTK_BOX(strip), b, FALSE, FALSE, 0);
         GtkWidget *page = sections[i].build();
+        name_controls(page, NULL);
         gtk_container_set_border_width(GTK_CONTAINER(page), 4);
         /* Rolagem vertical: a página mais alta pedia 883 linhas e a janela
          * não cabia numa tela de 768. */
@@ -1466,12 +1658,31 @@ build(const char *first)
     gtk_box_pack_start(GTK_BOX(v), bottom, FALSE, FALSE, 0);
 
     gtk_widget_show_all(wzp.window);
+    show_problem();
     GtkWidget *sel = first_btn ? first_btn : group;
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(sel), TRUE);
     on_section(GTK_TOGGLE_BUTTON(sel), GINT_TO_POINTER(0));
     for (size_t i = 0; i < G_N_ELEMENTS(sections); i++)
         if (first && !strcmp(first, sections[i].id))
             on_section(GTK_TOGGLE_BUTTON(sel), GINT_TO_POINTER((int)i));
+}
+
+static void
+usage(FILE *to)
+{
+    fputs(_("Usage: wmake-zones-prefs [--PAGE | --editor [FILE] | --about]\nPages:"), to);
+    for (size_t i = 0; i < G_N_ELEMENTS(sections); i++)
+        fprintf(to, " %s", sections[i].id);
+    fputc('\n', to);
+}
+
+static int
+is_page(const char *id)
+{
+    for (size_t i = 0; i < G_N_ELEMENTS(sections); i++)
+        if (!strcmp(id, sections[i].id))
+            return 1;
+    return 0;
 }
 
 int
@@ -1483,12 +1694,18 @@ main(int argc, char **argv)
     bind_textdomain_codeset("wmake-zones", "UTF-8");
     textdomain("wmake-zones");
 #endif
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
+            usage(stdout);
+            return 0;
+        }
+    }
     gtk_init(&argc, &argv);
     wzp.path = wz_config_path();
     wz_config_defaults(&wzp.cfg);
     wz_config_load(&wzp.cfg, wzp.path);
     wz_theme_load(&wzp.theme, NULL);
-    const char *first = "general";
+    const char *first = "general", *unknown = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--editor")) {
             GtkWidget *w = wzp_editor_window(NULL, argc > i + 1 ? argv[i + 1] : NULL);
@@ -1500,10 +1717,25 @@ main(int argc, char **argv)
             about(NULL);
             return 0;
         }
-        if (!strncmp(argv[i], "--", 2))
-            first = argv[i] + 2;
+        if (strncmp(argv[i], "--", 2)) {
+            usage(stderr);
+            return 2;
+        }
+        /* Quem pede pelo atalho ou pelo menu não vê a saída de erro: a
+         * janela abre na Geral e diz qual página não existe. */
+        if (!is_page(argv[i] + 2)) {
+            usage(stderr);
+            unknown = argv[i] + 2;
+            continue;
+        }
+        first = argv[i] + 2;
     }
     build(first);
+    if (unknown) {
+        char *m = g_strdup_printf(_("Unknown page: %s"), unknown);
+        gtk_label_set_text(GTK_LABEL(wzp.status), m);
+        g_free(m);
+    }
     gtk_main();
     return 0;
 }

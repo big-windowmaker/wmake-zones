@@ -19,6 +19,10 @@
 * Ao arrastar, valem as zonas do monitor sob o ponteiro: soltar no outro
   monitor encaixa na zona dele. No teclado, Super+Ctrl+setas atravessa para
   o monitor vizinho quando não há zona naquela direção.
+* Rolagem: cada monitor tem a sua faixa, e nada dela passa para o vizinho.
+  No wlmaker, `[Scroll] Monitors=joined` junta todos: as colunas seguem
+  inteiras de um monitor para o outro, da esquerda para a direita, e mudam de
+  lugar conforme o foco anda.
 * X11: monitores conectados, desconectados ou mudados
   (`RRScreenChangeNotify` e `RRNotify` de CRTC e output): o seletor e o
   overlay fecham, as áreas úteis são refeitas e os conjuntos do mosaico
