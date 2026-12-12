@@ -13,6 +13,7 @@ import glob
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -45,6 +46,20 @@ ESTADO = """{
   Clip = { Output = { Name = "*"; }; Edge = BOTTOM; Anchor = RIGHT; };
   Workspaces = ( { Name = "1"; }, { Name = "2"; }, { Name = "3"; }, { Name = "4"; } );
 }"""
+
+# O Config.plist do sistema, sem o Autostart: um terminal aberto por ele
+# entraria na faixa e mudaria a ordem das janelas.
+SISTEMA = "/etc/xdg/wlmaker/Config.plist"
+
+
+def sem_autostart():
+    with open(SISTEMA, encoding="utf-8") as f:
+        texto = f.read()
+    novo, n = re.subn(r"\bAutostart\s*=\s*\(.*?\);", "Autostart = ();", texto, flags=re.DOTALL)
+    if n != 1:
+        raise Falha(f"Autostart não encontrado em {SISTEMA}")
+    return novo
+
 
 # Todas as janelas com a moldura do wlmaker, como no Big WindowMaker.
 MOLDURA = """{
@@ -107,6 +122,10 @@ class Lab:
             with open(self.tmp + "/Config.plist", "w") as f:
                 f.write(MOLDURA)
             args += ["--config_file", self.tmp + "/Config.plist"]
+        else:
+            os.makedirs(self.tmp + "/home/.config/wlmaker")
+            with open(self.tmp + "/home/.config/wlmaker/Config.plist", "w") as f:
+                f.write(sem_autostart())
         self.wlmaker = self.roda(args,
                                  env=dict(self.env, WLR_BACKENDS="x11", WLR_RENDERER="pixman",
                                           WLR_X11_OUTPUTS=str(saidas), **extra), log=self.log)
@@ -1673,7 +1692,6 @@ class Eventos:
 @caso("atalhos do niri: ligados e desligados pela configuração, sem tomar os do wlmaker")
 def atalhos(l):
     # O teclado do Xvfb é us; o wlmaker leria o da máquina (/etc/default/keyboard).
-    os.makedirs(l.tmp + "/home/.config/wlmaker")
     with open(l.tmp + "/home/.config/wlmaker/Config.plist", "w") as f:
         f.write("""{ KeyBindings = { "Logo+Right" = (Zones, "focus left"); };
   Keyboard = { XkbRMLVO = { Rules = evdev; Model = pc105; Layout = us; Variant = ""; Options = ""; };
@@ -1767,10 +1785,21 @@ def rss_kib(pid):
         return next(int(linha.split()[1]) for linha in f if linha.startswith("VmRSS:"))
 
 
-# O cairo 1.18.6 erra a busca das fontes toy no cache (commit 46d1e26c) e recria
-# uma fonte por texto desenhado até encher as 256 guardadas.
-@caso("sessão longa: abrir, agrupar, rolar, trocar de área e fechar não fazem a memória crescer", memoria=True,
-      todo="o cairo 1.18.6 recria as fontes toy")
+class Conhecida(Exception):
+    """Falha de uma biblioteca de fora, já entendida: TODO no TAP."""
+
+
+def versao_cairo(pid):
+    """Versão do libcairo que o processo PID carregou."""
+    import ctypes
+    with open(f"/proc/{pid}/maps") as f:
+        caminho = next(c for linha in f for c in linha.split()[5:6] if "/libcairo.so" in c)
+    versao = ctypes.CDLL(caminho).cairo_version_string
+    versao.restype = ctypes.c_char_p
+    return versao().decode()
+
+
+@caso("sessão longa: abrir, agrupar, rolar, trocar de área e fechar não fazem a memória crescer", memoria=True)
 def sessao_longa(l):
     def rodada():
         for n in "abcdef":
@@ -1793,6 +1822,11 @@ def sessao_longa(l):
     l.parado()
     cresceu = rss_kib(l.wlmaker.pid) - antes
     # 120 janelas: mais que isso seriam mais de 4 KiB perdidos por janela.
+    if 512 <= cresceu <= 4096 and versao_cairo(l.wlmaker.pid) == "1.18.6":
+        # O cairo 1.18.6 erra a busca das fontes toy no cache (commit
+        # 46d1e26c) e recria uma fonte por texto desenhado até encher as 256:
+        # uns 3,5 MiB. Acima de 4 MiB é outro vazamento.
+        raise Conhecida(f"Rss cresceu {cresceu} KiB: o cairo 1.18.6 recria as fontes toy")
     verdade(f"Rss cresceu {cresceu} KiB", cresceu < 512)
 
 
@@ -1805,6 +1839,8 @@ def falta():
         return "wlmaker sem as zonas"
     if b',"outputs":[' not in binario:
         return "wlmaker sem a faixa contínua"
+    if not os.path.exists(SISTEMA):
+        return "sem " + SISTEMA
     for p in ("Xvfb", "xdotool", "grim", "wlr-randr"):
         if not shutil.which(p):
             return "sem " + p
@@ -1837,12 +1873,14 @@ def main():
         if args.pop("memoria", False) and asan:
             print(f"ok {n} - {nome} # SKIP wlmaker com ASan: a quarentena dele infla o Rss", flush=True)
             continue
-        todo = args.pop("todo", None)
+        todo = None
         erro = None
         lab = None
         try:
             lab = Lab(**args)
             f(lab)
+        except Conhecida as e:
+            todo = erro = str(e)
         except (Falha, OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as e:
             erro = f"{type(e).__name__}: {e}"
         finally:
@@ -1851,6 +1889,7 @@ def main():
                     lab.fim()
                 except Falha as e:
                     erro = f"{erro or ''}\n{e}"
+                    todo = None
         falhas += erro is not None and not todo
         print(f"{'not ok' if erro else 'ok'} {n} - {nome}: {titulo}" + (f" # TODO {todo}" if todo else ""), flush=True)
         for linha in (erro or "").splitlines():
