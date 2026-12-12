@@ -549,15 +549,18 @@ reset(void)
     char out[256];
     wz_ipc_request_session("zones off", out, sizeof out);
     wz_ipc_request_session("autotile off", out, sizeof out);
-    if (wz_ini_set(cfgp, "General", "Zones", "false") != 0 ||
-        wz_ini_set(cfgp, "General", "Autotile", "false") != 0) {
-        fprintf(stderr, "wmake-zones: %s: %s\n", cfgp, _("Could not write the configuration file."));
-        free(cfgp);
-        return 1;
-    }
+    int written = wz_ini_set(cfgp, "General", "Zones", "false") == 0 &&
+                  wz_ini_set(cfgp, "General", "Autotile", "false") == 0;
+    /* O WindowSnapping fica nos padrões do Window Maker: volta mesmo sem
+     * conseguir gravar o arquivo do wmake-zones. */
     if (wzx_snapping_marked(cfgp)) {
         if (system("wdwrite WindowMaker WindowSnapping YES >/dev/null 2>&1") == 0)
             wz_ini_set(cfgp, "State", "RestoreWindowSnapping", NULL);
+    }
+    if (!written) {
+        fprintf(stderr, "wmake-zones: %s: %s\n", cfgp, _("Could not write the configuration file."));
+        free(cfgp);
+        return 1;
     }
     free(cfgp);
     printf("wmake-zones: %s\n", _("Zones and Auto Tiling are off; Window Maker is back to normal."));

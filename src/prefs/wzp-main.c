@@ -602,6 +602,14 @@ static void
 on_fingers(GtkSpinButton *b, gpointer d)
 {
     wz_scroll_live *l = &wzp.cfg.live;
+    /* Os dois números como estão no arquivo: uma importação o troca sem
+     * recarregar a janela. */
+    wz_config now;
+    wz_config_defaults(&now);
+    wz_config_load(&now, wzp.path);
+    l->fingers = now.live.fingers;
+    l->overview_fingers = now.live.overview_fingers;
+    wz_config_free(&now);
     int n = gtk_spin_button_get_value_as_int(b), swap = n == l->overview_fingers, rc;
     if (swap) {
         /* As duas numa gravação só: o wlmaker nunca lê as duas iguais. */
