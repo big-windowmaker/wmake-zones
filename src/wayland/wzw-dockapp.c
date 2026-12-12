@@ -38,6 +38,7 @@
 #include <sys/mman.h>
 #include <sys/signalfd.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
@@ -622,6 +623,29 @@ static void reg_remove(void *d, struct wl_registry *r, uint32_t n) {}
 
 static const struct wl_registry_listener reg_listener = { reg_global, reg_remove };
 
+/* query_layout; 1 quando mudou algo que o desenho usa. Os eventos do
+ * wlmaker incluem mudanças de foco que não mudam a faixa. */
+static long
+now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+static int
+query_changed(app *a)
+{
+    char layout[sizeof a->layout];
+    int widths[WZ_SCROLL_MAX_COLS];
+    int ncol = a->ncol, active = a->active, nleft = a->nleft, nright = a->nright;
+    memcpy(layout, a->layout, sizeof layout);
+    memcpy(widths, a->widths, sizeof widths);
+    query_layout(a);
+    return strcmp(layout, a->layout) || ncol != a->ncol || active != a->active || nleft != a->nleft ||
+           nright != a->nright || memcmp(widths, a->widths, sizeof widths[0] * (size_t)a->ncol);
+}
+
 /* Vigia o diretório de um arquivo (renomeações atômicas também contam). */
 static void
 watch_dir_of(int ifd, const char *path)
@@ -682,7 +706,12 @@ main(void)
     int sfd = signalfd(-1, &mask, SFD_CLOEXEC);
     char *ipc_path = wz_ipc_path("wayland");
     int efd = wz_ipc_subscribe(ipc_path);
-    free(ipc_path);
+    /* Sem assinatura (o wlmaker ainda não abriu o socket, ou recusou mais um
+     * assinante): tenta de novo, cada vez mais espaçado, até um minuto. Só um
+     * evento de verdade volta o intervalo a 1 s: a recusa chega por uma
+     * conexão aceita, que fecha em seguida. */
+    int retry_ms = 1000, heard = 0;
+    long retry_at = now_ms() + retry_ms;
 
     while (!a.quit) {
         while (wl_display_prepare_read(a.display) != 0)
@@ -690,7 +719,13 @@ main(void)
         wl_display_flush(a.display);
         struct pollfd p[4] = { { wl_display_get_fd(a.display), POLLIN, 0 }, { ifd, POLLIN, 0 }, { sfd, POLLIN, 0 },
                                { efd, POLLIN, 0 } };
-        if (poll(p, 4, -1) < 0 && errno != EINTR) {
+        int timeout = -1;
+        if (efd < 0) {
+            long left = retry_at - now_ms();
+            timeout = left > 0 ? (int)left : 0;
+        }
+        int ready = poll(p, 4, timeout);
+        if (ready < 0 && errno != EINTR) {
             wl_display_cancel_read(a.display);
             break;
         }
@@ -716,16 +751,34 @@ main(void)
         if (p[3].revents & (POLLIN | POLLHUP | POLLERR)) {
             char buf[1024];
             ssize_t n;
-            while ((n = read(efd, buf, sizeof buf)) > 0)
-                ;
+            while ((n = read(efd, buf, sizeof buf)) > 0) {
+                if (!heard && strncmp(buf, "error=", n < 6 ? (size_t)n : 6) != 0) {
+                    heard = 1;
+                    retry_ms = 1000;
+                }
+            }
             if (n == 0 || errno != EAGAIN) {
                 close(efd);
                 efd = -1;
+                if (!heard)
+                    retry_ms = retry_ms < 30000 ? retry_ms * 2 : 60000;
+                retry_at = now_ms() + retry_ms;
             }
-            query_layout(&a);
-            redraw(&a);
+            if (query_changed(&a))
+                redraw(&a);
+        }
+        if (efd < 0 && now_ms() >= retry_at) {
+            efd = wz_ipc_subscribe(ipc_path);
+            heard = 0;
+            if (efd < 0) {
+                retry_ms = retry_ms < 30000 ? retry_ms * 2 : 60000;
+                retry_at = now_ms() + retry_ms;
+            } else if (query_changed(&a)) {
+                redraw(&a);
+            }
         }
     }
+    free(ipc_path);
     if (efd >= 0)
         close(efd);
     if (a.icon)
