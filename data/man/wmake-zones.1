@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: GPL-2.0-or-later
-.TH WMAKE-ZONES 1 "2026-11-05" "wmake-zones 0.2.0" "User Commands"
+.TH WMAKE-ZONES 1 "2026-12-12" "wmake-zones 0.6.0" "User Commands"
 .SH NAME
 wmake-zones \- window zones and automatic tiling for Window Maker and wlmaker
 .SH SYNOPSIS
@@ -135,7 +135,7 @@ In wlmaker also
 .B center
 (scroll it to the middle),
 .B full
-(the whole width, again for the width before),
+(the whole width; a second time, back to the width before),
 .B expand
 (the width left beside the other columns in view),
 .BR "height \fIN\fR%" | + | \- | auto | equal
@@ -149,11 +149,12 @@ named, windows and name, separated by tabs).
 .B "workspace move-window"
 and
 .B "workspace move-column"
-take the same targets, and
+take the same targets, plus
 .B new
-(below) and
-.BR new-above ,
-and send the active window or its whole column there, the focus with it.
+(a new workspace below) and
+.B new-above
+(a new one above), and send the active window or its whole column there,
+the focus with it.
 .BR "workspace add" " " above | below ,
 .BR "workspace move" " " up | down ,
 .BI "workspace to-monitor " direction

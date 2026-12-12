@@ -142,8 +142,9 @@ arquivo de configuração por inotify e o layout em efeito, do `status`.
   uma linha JSON por mudança (`mode`, `output`, `workspace`, `layout`,
   `focus`). O compositor compara um resumo do estado numa fonte ociosa do
   laço de eventos: uma rajada vira uma linha por tipo, e sem assinantes
-  nada é calculado. O dockapp e `wmake-zones events` usam isso no lugar de
-  perguntar o `status` de tempos em tempos.
+  nada é calculado. O dockapp assina os eventos e, a cada um, pergunta o
+  `status` e só redesenha se a faixa ou o layout mudou; sem assinatura (o
+  socket ainda fechado ou assinantes demais), tenta de novo de 1 s a 1 min.
 
 ## Diferenças em relação ao X11
 

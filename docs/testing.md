@@ -129,7 +129,7 @@ ele, não para o seletor (sem o swaylock, pulado).
 
 ## Faixa contínua no wlmaker (0.6)
 
-`tests/wayland-strip.py` (60 casos, suíte `wayland` do meson; precisa de um
+`tests/wayland-strip.py` (67 casos, suíte `wayland` do meson; precisa de um
 wlmaker com a faixa, senão pula): larguras que não mudam ao abrir, coluna
 parcial recortada, foco e visualização ao fechar, grupos, abas, larguras
 predefinidas e fixas, maximizar, tela cheia, minimizar, diálogos e janelas
@@ -141,9 +141,11 @@ fracionária, áreas dinâmicas (com `ext-workspace-v1`), gestos falsos
 (`LD_PRELOAD`), visão geral (teclas, cliques, arrastos, canto ativo,
 nenhum quadro parada), os atalhos do niri, eventos do socket e memória numa sessão longa.
 
-Com ASan e UBSan (`-fsanitize=address,undefined`), 59 casos passam sem
-erro; o da memória pula, porque a quarentena do ASan infla o Rss. A sessão
-longa é uma falha conhecida (`TODO`) com o cairo 1.18.6, que erra a busca
+Com ASan e UBSan (`-fsanitize=address,undefined`), 66 casos passam sem
+erro; o da memória pula, porque a quarentena do ASan infla o Rss. Na sessão
+longa, o Rss que cresce até 4 MiB é uma falha conhecida (`TODO`) só com o
+cairo 1.18.6 carregado pelo wlmaker; acima disso, ou qualquer outro erro do
+caso, continua falha. Esse cairo erra a busca
 das fontes "toy" no cache (commit 46d1e26c) e recria uma fonte a cada
 texto desenhado até guardar 256: na Rolagem, o Rss subiu 3,5 MiB e
 parou. Com essa linha desfeita num libcairo local, o caso passa.

@@ -86,7 +86,7 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.6.0" date="2026-12-10">
+    <release version="0.6.0" date="2026-12-12">
       <description>
         <p>Continuous scrolling on Wayland: dynamic workspaces, an overview, touchpad gestures, animation profiles and change events.</p>
       </description>

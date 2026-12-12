@@ -1,6 +1,6 @@
 # Mudanças
 
-## 0.6.0 — 2026-12-10
+## 0.6.0 — 2026-12-12
 
 Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
 1:0.8.r96.g5576886-17). O X11 continua com colunas inteiras.
@@ -26,14 +26,21 @@ Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
   WindowMaker, sem trocar nenhum; `niri-ws` inclui Alt+W e Alt+S para a área
   acima e abaixo.
 - **Eventos**: `wmake-zones events` imprime uma linha JSON por mudança
-  (modo, monitor, área, layout, foco); o dockapp do wlmaker os recebe em vez
-  de perguntar.
+  (modo, monitor, área, layout, foco); o dockapp do wlmaker acompanha cada
+  um, e não só as mudanças do arquivo de configuração.
 - **Preferências**: a página da Rolagem ganha as opções que só o wlmaker
   usa, e o leitor de tela diz o nome de cada controle, não só o valor;
-  `wmake-zones-prefs --help` lista as páginas, e uma página desconhecida é
-  recusada em vez de abrir a Geral.
+  `wmake-zones-prefs --help` lista as páginas, e uma página desconhecida
+  abre a Geral dizendo qual página não existe.
+- **Colunas no wlmaker**: `column full` (a largura toda e a de antes),
+  `expand` (o que sobra ao lado das outras) e `tabbed on|off|toggle`.
+- A largura padrão de 66% no ciclo de larguras (`[Scroll] Widths`) passa a
+  67%, também no X11.
 - Uma chave inválida dessas seções recusa o arquivo inteiro e mantém a
-  configuração anterior; o motivo aparece em `status --json`.
+  configuração anterior; o motivo aparece em `status --json`, e as
+  Preferências avisam e oferecem voltar a chave ao padrão. Na página da
+  Rolagem, escolher para rolar o número de dedos da visão geral troca os
+  dois.
 
 ## 0.5.3 — 2026-11-24
 

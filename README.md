@@ -54,7 +54,8 @@ nenhum processo fica rodando no X11).
 |---|---|
 | **Primeiro o layout, depois a zona** | Ao arrastar uma janela, um painel no estilo dos menus do Window Maker mostra as miniaturas dos layouts. Pare o ponteiro sobre uma e as zonas dela aparecem no monitor; ou solte direto numa zona da miniatura. Tudo no mesmo arrasto. |
 | **Zonas ao arrastar** | Painéis chanfrados do OpenStep, translúcidos com um compositor e em contorno (o destino em listras) sem ele. Perto da fronteira entre duas zonas, o alvo é a união delas. **Esc** cancela e devolve a janela; uma janela encaixada arrastada para fora mantém o tamanho que você deu a ela (`RestoreSizeOnUnsnap` traz o comportamento antigo). |
-| **Rolagem** | As janelas viram colunas de uma faixa mais larga que a tela; abrir uma janela acrescenta uma coluna ao lado da ativa **sem redimensionar as outras**. Colunas com várias janelas, larguras de 25% a 100%, centralizar, rolar sem mudar o foco, arrastar para reordenar. Só colunas inteiras aparecem: as outras esperam fora de todos os monitores, sem vazar para o vizinho, com ou sem compositor; focar uma delas (Alt+Tab, lista de janelas) rola até ela. |
+| **Rolagem** | As janelas viram colunas de uma faixa mais larga que a tela; abrir uma janela acrescenta uma coluna ao lado da ativa **sem redimensionar as outras**. Colunas com várias janelas, larguras de 25% a 100%, centralizar, rolar sem mudar o foco, arrastar para reordenar. No wlmaker a faixa é contínua: a coluna ao lado aparece pela metade, recortada, e as colunas podem ter abas. No X11 só colunas inteiras aparecem: as outras esperam fora de todos os monitores, sem vazar para o vizinho, com ou sem compositor. Focar uma coluna escondida (Alt+Tab, lista de janelas) rola até ela. |
+| **Visão geral, gestos e áreas dinâmicas** (Wayland) | Todas as áreas de trabalho uma sobre a outra, ao vivo, com clique, teclas e arrasto entre áreas; três dedos no touchpad rolam a faixa e trocam de área, quatro abrem a visão geral; sempre uma área vazia no fim; animações em quatro perfis; os atalhos do niri como opção. |
 | **Memória por modo** | Zonas, Mosaico, Rolagem e desligado guardam cada um a sua organização: posição, tamanho, zona, maximização, as colunas e a ordem da faixa. Z → M → R → Z devolve cada janela exatamente onde estava; janelas abertas no meio do caminho ganham um lugar sem desarrumar as outras. |
 | **Ctrl+Alt + mouse** | Botão esquerdo move, direito redimensiona pelo canto mais perto, de **qualquer ponto** da janela, sem procurar a barra de título; o clique não chega ao aplicativo (não seleciona texto nem aperta botões). Com as zonas, o encaixe funciona como num arrasto pela barra; na Rolagem, reordena as colunas. |
 | **Mosaico automático** | Oito algoritmos: principal + pilha, colunas, linhas, grade, BSP (árvore persistente), monóculo, espiral e subdivisão. Arrastar uma janela sobre outra troca as duas; puxar a borda da principal muda a proporção; desligar devolve cada janela ao lugar de antes. Janelas que não cabem na célula (tamanho mínimo grande, como em GTK4) e diálogos ficam flutuando, e as Preferências mostram o motivo. |
@@ -134,7 +135,10 @@ WindowMaker liga no núcleo e faz tudo dentro do compositor.
 | Regras por aplicativo | WM_CLASS | `app_id`; WM_CLASS no XWayland |
 | Layouts por monitor e por área de trabalho | ✅ (monitores pelo RandR ou pelo Xinerama) | ✅ (com a escala de cada saída) |
 | Atalhos | do serviço; trocam em *Preferências > Atalhos* | ação `Zones` no `Config.plist` do wlmaker |
+| Rolagem: faixa contínua (coluna pela metade), abas nas colunas | só colunas inteiras | ✅ |
 | Rolagem com vários monitores: uma faixa em cada ou todos juntos | uma faixa em cada | `[Scroll] Monitors=joined` ou *Preferências > Rolagem* |
+| Visão geral, gestos do touchpad, áreas dinâmicas, animações | — | ✅ (*Preferências > Rolagem*) |
+| `wmake-zones events` (uma linha JSON por mudança) | — | ✅ |
 | Atalhos do niri, somados a esses | — | `[ScrollKeys] Profile=niri` ou *Preferências > Rolagem* |
 | Dockapp | `wmake-zones --dockapp` | `wmake-zones-wl`, nativo, com o mesmo visual |
 | Encaixe nas bordas do próprio WM | o `WindowSnapping` do Window Maker fica desligado enquanto as zonas estão ativas (`--reset` devolve) | — |
@@ -196,6 +200,11 @@ wmake-zones undo                # desfaz a última organização (redo refaz)
 wmake-zones scroll first        # Rolagem: primeira coluna (last, left, right, center)
 wmake-zones column width 33%    # Rolagem: largura da coluna ativa (+ e - andam no ciclo)
 wmake-zones column merge        # Rolagem: junta à coluna da esquerda (split separa)
+wmake-zones column tabbed toggle  # wlmaker: abas na coluna ativa (full, expand, height...)
+wmake-zones workspace next      # wlmaker: próxima área (move-window, move-column, add, name...)
+wmake-zones monitor focus right # wlmaker: o monitor ao lado (move-window, move-column)
+wmake-zones overview toggle     # wlmaker: visão geral de todas as áreas
+wmake-zones events              # wlmaker: uma linha JSON por mudança, até ele sair
 wmake-zones prefs               # preferências (editor abre o editor de zonas)
 wmake-zones --reset             # desliga tudo e devolve o WindowSnapping ao Window Maker
 wmake-zones help                # todos os comandos
@@ -315,10 +324,11 @@ a memória do modo livre (posição, zona e maximização) na hora: uma vez por
 troca de modo, sempre abaixo de um quadro de 16 ms. ASan e UBSan limpos nos
 testes do X11 e do Wayland.
 
-No Wayland, com a faixa contínua da 0.6.0, a memória do wlmaker ficou entre
-2% abaixo e 2% acima da versão anterior com 1 a 250 janelas, o repouso segue
-em zero, e abrir uma janela com 250 abertas na Rolagem caiu de 7,7 para
-1,8 ms de CPU.
+No Wayland, com a faixa contínua da 0.6.0, a memória do wlmaker na Rolagem
+ficou até 3% menor que a da versão anterior (36,1 contra 37,2 MiB com 100
+janelas) e, com as zonas desligadas, até 2% maior; o repouso segue em zero,
+e abrir uma janela com 250 abertas na Rolagem caiu de 7,7 para 1,8 ms de
+CPU.
 
 ## Compilar e testar
 
@@ -329,9 +339,10 @@ meson test -C build                              # tudo; o Wayland pula sem o wl
 WLMAKER=/caminho/wlmaker meson test -C build --suite wayland
 ```
 
-A suíte `wayland` usa o cliente `wmake-zones`, que só existe com o X11:
-num build com `-Dx11=disabled` ela não tem nenhum teste, mesmo com o
-`WLMAKER` certo.
+Os testes `wayland-functional` e `wayland-scroll` usam o cliente
+`wmake-zones`, que só existe com o X11: num build com `-Dx11=disabled` a
+suíte `wayland` fica só com o `wayland-strip`, que fala direto com o socket
+do wlmaker.
 
 | Opção do Meson | Padrão | |
 |---|---|---|
@@ -346,17 +357,22 @@ próprio, nunca na sua tela, e pulam (SKIP) sem as ferramentas:
 
 | Teste | Verificações | O que cobre |
 |---|---|---|
-| `engine` | 931 mil | layouts, mosaico, foco espacial, histórico e INI; também com sanitizers no CI |
+| `engine` | 1,05 milhão | layouts, mosaico, faixa e visualização contínua, foco espacial, histórico e INI; também com sanitizers no CI |
 | `x11-functional` | 52 | arrasto, Esc, painel de layouts, seletor, mosaico, regras, repouso e PSS |
 | `x11-multimonitor` | 13 | dois heads no Xephyr (`+xinerama`): mosaico por monitor, Dock que aparece e some |
 | `x11-dockapp` (e `-noshape`) | 35 | modos pelos pixels, teclas Z, M e R e as bordas delas, a borda de arrastar, menu e arrasto para o Dock |
-| `wayland-functional` | 51 | o mesmo no wlmaker aninhado, com janelas GTK nativas |
+| `x11-scroll` | 43 | Rolagem no Window Maker: colunas inteiras, foco, larguras, memória por modo |
+| `wayland-functional` | 53 | o mesmo no wlmaker aninhado, com janelas GTK nativas |
+| `wayland-scroll` | 32 | Rolagem, memória por modo e Ctrl+Alt dentro do wlmaker |
+| `wayland-strip` | 67 casos | a faixa contínua: recorte, grupos, abas, foco, monitores, áreas dinâmicas, visão geral, gestos, eventos e memória |
 | `metainfo`, `po` | — | AppStream (`appstreamcli`) e catálogos de tradução |
 
 Para os testes: `xorg-server-xvfb`, `xorg-server-xephyr`, `windowmaker`,
 `xdotool`, `xorg-xprop`, `xorg-xwininfo`, `xterm`, `imagemagick`,
 `python-gobject`, `python-xlib`, `python-pillow`, `appstream` e `gettext`
-(sem o `xgettext`, o `msgcmp` e o `msgfmt`, o teste `po` pula). Detalhes em
+(sem o `xgettext`, o `msgcmp` e o `msgfmt`, o teste `po` pula); no Wayland,
+`grim` e `wlr-randr`, e para os gestos falsos um compilador C e os
+cabeçalhos do `wlroots0.20`. Detalhes em
 [Testes](docs/testing.md).
 
 ## Documentação
@@ -427,7 +443,9 @@ C) to
 [Big WindowMaker](https://github.com/big-windowmaker/big-wm), on X11 with
 Window Maker and on Wayland with wlmaker, without replacing the window
 manager: windows keep floating until you drop them on a zone, and tiling is
-one click away on the Dock tile. Each mode remembers its own arrangement,
+one click away on the Dock tile. On wlmaker the strip scrolls by the pixel,
+with tabbed columns, an overview of every workspace, touchpad gestures and
+dynamic workspaces. Each mode remembers its own arrangement,
 and Ctrl+Alt + left or right button moves or resizes a window from anywhere
 in it. Install from the signed
 [`[big-wm]`](https://github.com/big-windowmaker/repo) pacman repository,

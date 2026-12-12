@@ -69,9 +69,11 @@ completo fica em `/usr/share/doc/wmake-zones/wmake-zones.conf.example`.
 
 Valores inválidos ficam no padrão; um layout com árvore inválida é
 ignorado. Nas chaves que só o wlmaker usa (`CenterFocused`, `EdgeScroll` e
-as seções `DynamicWorkspaces` e `Scroll*`), um valor inválido recusa o
-arquivo inteiro: a sessão continua com a configuração anterior, e
-`status --json` mostra a chave errada em `config_error`. O serviço só escreve o arquivo por comandos do usuário (ligar,
+`Monitors` da seção `[Scroll]` e as seções `[DynamicWorkspaces]`,
+`[ScrollGestures]`, `[ScrollAnimations]`, `[ScrollOverview]` e
+`[ScrollKeys]`), um valor inválido recusa o arquivo inteiro: a sessão
+continua com a configuração anterior, `status --json` mostra a chave
+errada em `config_error`, e as Preferências avisam e oferecem o padrão. O serviço só escreve o arquivo por comandos do usuário (ligar,
 trocar layout), nunca durante um arrasto, e preserva comentários e chaves
 desconhecidas (escrita atômica, `rename`). Cada gravação trava um
 `wmake-zones.conf.lock` ao lado, para o serviço e as preferências não

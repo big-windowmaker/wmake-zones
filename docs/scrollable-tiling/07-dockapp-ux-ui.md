@@ -13,7 +13,7 @@
   apagada com a seta.
 * 0.5.3: clique esquerdo na tela troca a opção do modo, no lugar das
   setas antigas: o próximo layout nas Zonas, o próximo algoritmo no
-  Mosaico, a próxima largura da coluna ativa na Rolagem (25, 33, 50, 67,
+  Mosaico, a próxima largura da coluna ativa na Rolagem (25, 33, 50, 66,
   75, 100%); desligado, religa. Os modos ficam nas teclas Z, M e R. Roda:
   layout, algoritmo ou coluna anterior/próxima.
 * Menu (X11): modo Rolagem e submenu Rolagem; wlmaker: modo Rolagem e
