@@ -89,5 +89,6 @@ wlr_cursor_attach_input_device(struct wlr_cursor *cur, struct wlr_input_device *
     int fd = open(caminho, O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
         abort();
-    wl_event_loop_add_fd(wl_display_get_event_loop(display), fd, WL_EVENT_READABLE, le, NULL);
+    if (!wl_event_loop_add_fd(wl_display_get_event_loop(display), fd, WL_EVENT_READABLE, le, NULL))
+        abort();
 }

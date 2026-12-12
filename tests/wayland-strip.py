@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import select
 import shutil
 import signal
 import socket
@@ -26,8 +27,8 @@ import zlib
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 WLMAKER = os.environ.get("WLMAKER") or shutil.which("wlmaker")
-# O cliente só existe com o X11 (o meson passa o do build).
-CLIENTE = os.environ.get("WMAKE_ZONES") or shutil.which("wmake-zones")
+# O cliente só existe com o X11: o meson passa o do build, ou vazio sem ele.
+CLIENTE = os.environ.get("WMAKE_ZONES", shutil.which("wmake-zones"))
 CONF = """[General]
 Zones=true
 Scroll=true
@@ -103,12 +104,20 @@ class Lab:
         os.makedirs(self.tmp + "/run", mode=0o700)
         self.escreve_conf(conf)
         r, w = os.pipe()
-        xvfb = self.roda(["Xvfb", "-displayfd", str(w), "-screen", "0", "2200x900x24", "-nolisten", "tcp"],
-                         env=os.environ, pass_fds=(w,))
-        os.close(w)
-        self.display = ":" + os.read(r, 16).decode().strip()
-        os.close(r)
-        self.xvfb = xvfb
+        try:
+            self.xvfb = self.roda(["Xvfb", "-displayfd", str(w), "-screen", "0", "2200x900x24", "-nolisten", "tcp"],
+                                  env=os.environ, pass_fds=(w,))
+            os.close(w)
+            w = None
+            pronto, _, _ = select.select([r], [], [], 10)
+            numero = os.read(r, 16).decode().strip() if pronto else ""
+        finally:
+            os.close(r)
+            if w is not None:
+                os.close(w)
+        if not numero.isdigit():
+            raise Falha("o Xvfb não deu o número do display em 10 s")
+        self.display = ":" + numero
         self.env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
         self.env.update(HOME=self.tmp + "/home", XDG_CONFIG_HOME=self.tmp + "/home/.config",
                         XDG_RUNTIME_DIR=self.tmp + "/run", XDG_SESSION_TYPE="wayland", DISPLAY=self.display,
@@ -185,10 +194,12 @@ class Lab:
     def janela(self, linha):
         self.app.stdin.write(linha + "\n")
         self.app.stdin.flush()
-        resposta = self.app.stdout.readline()
+        # Uma linha por comando: nada fica no buffer do stdout entre eles.
+        pronto, _, _ = select.select([self.app.stdout], [], [], 10)
+        resposta = self.app.stdout.readline() if pronto else "sem resposta em 10 s"
         if not resposta.startswith("ok"):
             self.log.seek(0)
-            raise Falha("janelas.py: " + linha + "\n" + self.log.read()[-1500:])
+            raise Falha("janelas.py: " + linha + ": " + resposta.strip() + "\n" + self.log.read()[-1500:])
         return resposta[2:].strip()
 
     def estado(self):
@@ -257,6 +268,7 @@ class Lab:
                 return
             antes = agora
             time.sleep(0.06)
+        raise Falha("o estado não parou de mudar em 5 s")
 
     def tela(self, saida=None):
         """A tela, ou a de uma saída, em PPM."""
@@ -299,10 +311,10 @@ class Lab:
 
     def encerra(self):
         """Encerra os processos e apaga o HOME temporário; devolve o log do wlmaker."""
+        # Um de cada vez, o Xvfb por último: o wlmaker não perde o X no meio da saída.
         for p in reversed(self.procs):
             if p.poll() is None:
                 p.send_signal(signal.SIGTERM)
-        for p in reversed(self.procs):
             try:
                 p.wait(5)
             except subprocess.TimeoutExpired:
@@ -321,6 +333,9 @@ class Lab:
         texto = self.encerra()
         if not saiu:
             raise Falha("o wlmaker caiu:\n" + texto[-3000:])
+        # encerra() manda SIGTERM; o SIGKILL dele quer dizer que o wlmaker travou ao sair.
+        if self.wlmaker.returncode not in (0, -signal.SIGTERM):
+            raise Falha(f"o wlmaker saiu com {self.wlmaker.returncode} ao encerrar:\n" + texto[-3000:])
         if "ERROR: AddressSanitizer" in texto or "runtime error:" in texto:
             raise Falha("sanitizador:\n" + texto[-6000:])
 
@@ -331,6 +346,7 @@ class Barra:
     def __init__(self, l):
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(l.tmp + "/run/" + l.env["WAYLAND_DISPLAY"])
+        self.resto = b""
         self.areas = {}
         self.prontos = 0
         self.grupo = self.gerente = None
@@ -343,9 +359,17 @@ class Barra:
         """As áreas, na ordem: "1 2* 3", com um asterisco nas ativas."""
         self.s.settimeout(tempo)
         try:
-            while True:
-                objeto, t = struct.unpack("=II", self.s.recv(8, socket.MSG_WAITALL))
-                self.evento(objeto, t & 0xffff, self.s.recv((t >> 16) - 8, socket.MSG_WAITALL) if t >> 16 > 8 else b"")
+            while parte := self.s.recv(65536):
+                self.resto += parte
+                while len(self.resto) >= 8:
+                    objeto, t = struct.unpack_from("=II", self.resto)
+                    if t >> 16 < 8:
+                        raise Falha(f"mensagem de {t >> 16} bytes do objeto {objeto}")
+                    if len(self.resto) < t >> 16:
+                        break
+                    self.evento(objeto, t & 0xffff, self.resto[8:t >> 16])
+                    self.resto = self.resto[t >> 16:]
+            raise Falha("o wlmaker fechou a conexão da barra")
         except TimeoutError:
             pass
         return " ".join(a["nome"] + "*" * a["ativa"] for a in sorted(self.areas.values(), key=lambda a: a["ordem"]))
@@ -800,6 +824,9 @@ def reinicia(l):
     l.abre(*"abcd")
     # Como o botão das Preferências: o cliente desliga tudo e o arquivo sai.
     subprocess.run([CLIENTE, "--reset"], env=l.env, stdout=subprocess.DEVNULL, check=True, timeout=10)
+    with open(l.conf) as f:
+        gravado = f.read().split()
+    verdade(f"o cliente desligou as zonas: {gravado}", "Zones=false" in gravado and "Autotile=false" in gravado)
     os.rename(l.conf, l.conf + ".bak")
     l.cmd("reload")
     l.parado()
@@ -1013,7 +1040,14 @@ def juntos_areas(l):
     l.escreve_conf(CONF)
     l.cmd("reload")
     l.parado()
-    igual("separados: cada monitor com as suas", len({l.acha(n)["output"] for n in "abcx"}) >= 1, True)
+    antes = [l.area(n)["number"] for n in range(3)]
+    l.cmd("workspace next")
+    l.parado()
+    depois = [l.area(n)["number"] for n in range(3)]
+    igual(f"separados: só um monitor troca de área ({antes} -> {depois})",
+          sum(a != d for a, d in zip(antes, depois)), 1)
+    l.cmd("workspace previous")
+    l.parado()
     verdade("todas na faixa", all(l.acha(n)["column"] for n in "abcx"))
     l.escreve_conf(JUNTOS)
     l.cmd("reload")
@@ -1315,7 +1349,7 @@ def area_protocolo(l):
     antes = barra.prontos
     l.cmd("workspace 1")
     igual("de volta", barra.le(), "1* Correio 3")
-    verdade(f"um aviso por troca, não {barra.prontos - antes}", barra.prontos - antes <= 2)
+    verdade(f"um aviso por troca, não {barra.prontos - antes}", 0 < barra.prontos - antes <= 2)
     antes = barra.prontos
     barra.le(0.5)
     igual("parado, nenhum aviso", barra.prontos, antes)
@@ -1673,8 +1707,8 @@ class Eventos:
         self.resto = b""
 
     def ouve(self, tempo=0.6):
-        """Os eventos que chegam até o socket ficar quieto por TEMPO."""
-        vistos = set()
+        """Os eventos que chegam até o socket ficar quieto por TEMPO, na ordem."""
+        vistos = []
         self.s.settimeout(tempo)
         while True:
             try:
@@ -1682,11 +1716,11 @@ class Eventos:
             except TimeoutError:
                 return vistos
             if not parte:
-                vistos.add("fechou")
+                vistos.append("fechou")
                 return vistos
             self.resto += parte
             *linhas, self.resto = self.resto.split(b"\n")
-            vistos |= {json.loads(x)["event"] if x.startswith(b"{") else x.decode() for x in linhas}
+            vistos += [json.loads(x)["event"] if x.startswith(b"{") else x.decode() for x in linhas]
 
 
 @caso("atalhos do niri: ligados e desligados pela configuração, sem tomar os do wlmaker")
@@ -1751,13 +1785,13 @@ def atalhos(l):
 def eventos(l):
     quer_areas(l, "1:0*")
     e = Eventos(l)
-    igual("sem nada", e.ouve(), set())
+    igual("sem nada", e.ouve(), [])
     l.abre("a")
-    verdade("janela nova", {"layout", "focus"} <= e.ouve())
+    verdade("janela nova", {"layout", "focus"} <= set(e.ouve()))
     l.abre("b")
-    igual("outra coluna e o foco", e.ouve() - {"workspace"}, {"layout", "focus"})
+    igual("outra coluna e o foco", set(e.ouve()) - {"workspace"}, {"layout", "focus"})
     l.cmd("column width 33%")
-    igual("largura", e.ouve(), {"layout"})
+    igual("largura", e.ouve(), ["layout"])
     l.cmd("workspace next")
     verdade("outra área", "workspace" in e.ouve())
     l.cmd("workspace previous")
@@ -1766,17 +1800,17 @@ def eventos(l):
     verdade("modo", "mode" in e.ouve())
     l.parado()
     e.ouve()
-    igual("parado", e.ouve(1.5), set())
+    igual("parado", e.ouve(1.5), [])
     outras = [Eventos(l) for _ in range(3)]
     quinta = Eventos(l)
     l.cmd("mode scroll")
-    igual("todas ouvem", [x.ouve() >= {"mode"} for x in outras + [e]], [True] * 4)
-    igual("a quinta, recusada", quinta.ouve(), {"error=assinantes demais", "fechou"})
+    igual("todas ouvem", ["mode" in x.ouve() for x in outras + [e]], [True] * 4)
+    igual("a quinta, recusada", quinta.ouve(), ["error=assinantes demais", "fechou"])
     igual("comandos seguem", l.cmd("ping"), "pong")
     for x in outras + [e]:
         x.s.close()
     l.cmd("ping")
-    igual("quem sai libera a vaga", Eventos(l).ouve(0.3), set())
+    igual("quem sai libera a vaga", Eventos(l).ouve(0.3), [])
 
 
 def rss_kib(pid):
@@ -1807,7 +1841,8 @@ def sessao_longa(l):
         l.espera(lambda: sum(len(c["windows"]) for c in l.area().get("columns", [])) == 6, "seis janelas")
         for op in ("scroll first", "column merge", "column tabbed toggle", "scroll last", "column width 75%",
                    "workspace next", "workspace previous", "overview on", "overview off"):
-            l.cmd(op)
+            if (resposta := l.cmd(op)).startswith("error="):
+                raise Falha(f"{op}: {resposta}")
         for n in "abcdef":
             l.janela("close " + n)
         l.espera(lambda: not l.area().get("columns"), "nenhuma janela")
@@ -1853,6 +1888,9 @@ def falta():
 
 
 def main():
+    if desconhecidos := set(sys.argv[1:]) - {c[0] for c in CASOS}:
+        print("wayland-strip.py: caso desconhecido: " + " ".join(sorted(desconhecidos)), file=sys.stderr)
+        return 2
     if f := falta():
         print("1..0 # SKIP " + f)
         return 0
