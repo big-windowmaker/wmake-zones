@@ -8,6 +8,8 @@
 - Um link que não leva a lugar nenhum (dotfiles fora do lugar) é recusado em
   toda gravação, não trocado por um arquivo: as Preferências avisam e não
   mexem em nada, e as outras gravações falham com erro.
+- O ladrilho do Dock no Wayland vigia também a pasta do destino do link e
+  acompanha uma configuração importada sem precisar reabrir.
 
 ## 0.6.0 — 2026-12-12
 

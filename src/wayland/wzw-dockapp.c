@@ -27,6 +27,7 @@
 #include <cairo.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/input-event-codes.h>
 #include <locale.h>
 #include <poll.h>
@@ -660,6 +661,18 @@ watch_dir_of(int ifd, const char *path)
     inotify_add_watch(ifd, dir, IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE);
 }
 
+/* Com a configuração num link (dotfiles), as gravações caem na pasta do
+ * destino; o link pode aparecer ou mudar de destino com o dockapp aberto. */
+static void
+watch_target(int ifd, const char *path, char target[PATH_MAX])
+{
+    char real[PATH_MAX];
+    if (!realpath(path, real) || strcmp(real, path) == 0 || strcmp(real, target) == 0)
+        return;
+    memcpy(target, real, PATH_MAX);
+    watch_dir_of(ifd, real);
+}
+
 int
 main(void)
 {
@@ -693,6 +706,8 @@ main(void)
 
     int ifd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     watch_dir_of(ifd, a.cfg_path);
+    char target[PATH_MAX] = "";
+    watch_target(ifd, a.cfg_path, target);
     char tpath[1024];
     const char *home = getenv("HOME");
     snprintf(tpath, sizeof tpath, "%s/GNUstep/Defaults/WindowMaker", home ? home : "");
@@ -743,6 +758,7 @@ main(void)
             char buf[4096];
             while (read(ifd, buf, sizeof buf) > 0)
                 ;
+            watch_target(ifd, a.cfg_path, target);
             reload(&a);
             query_layout(&a);
             redraw(&a);
