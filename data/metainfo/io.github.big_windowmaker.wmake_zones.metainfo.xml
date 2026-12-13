@@ -86,6 +86,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.1" date="2026-12-13">
+      <description>
+        <p>Import settings and Restore defaults keep a symbolic link to the configuration file (dotfiles) and write to its target; a link to a missing file is refused.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-12">
       <description>
         <p>Continuous scrolling on Wayland: dynamic workspaces, an overview, touchpad gestures, animation profiles and change events.</p>
