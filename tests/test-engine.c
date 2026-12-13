@@ -525,8 +525,20 @@ test_ini(void)
     wz_config_load(&c, real);
     CHECK(c.zones == 1, "o alvo recebeu a mudança");
     wz_config_free(&c);
-    unlink(link);
+    const char imported[] = "[General]\nGap=7\n";
+    CHECK(wz_config_replace(link, imported, strlen(imported)) == 0, "troca o arquivo inteiro pelo link");
+    CHECK(lstat(link, &st) == 0 && S_ISLNK(st.st_mode), "a troca inteira mantém o link");
+    char written[64] = "";
+    f = fopen(real, "r");
+    size_t n_read = f ? fread(written, 1, sizeof written - 1, f) : 0;
+    written[n_read] = 0;
+    if (f)
+        fclose(f);
+    CHECK(strcmp(written, imported) == 0, "o alvo tem só o arquivo novo");
     unlink(real);
+    CHECK(wz_config_replace(link, imported, strlen(imported)) < 0, "link quebrado: a troca recusa");
+    CHECK(lstat(link, &st) == 0 && S_ISLNK(st.st_mode), "link quebrado continua link");
+    unlink(link);
     snprintf(link, sizeof link, "%s.lock", real);
     unlink(link);
 

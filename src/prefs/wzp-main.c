@@ -12,7 +12,6 @@
 #include "wzp.h"
 #include "wz-ipc.h"
 
-#include <glib/gstdio.h>
 #include <locale.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1428,6 +1427,35 @@ on_export_cfg(GtkButton *b, gpointer d)
     g_object_unref(fc);
 }
 
+/* O arquivo atual em wmake-zones.conf.bak, um arquivo comum ao lado do
+ * caminho de sempre, antes de trocá-lo inteiro. Sem arquivo atual, nada a
+ * guardar; um link que não leva a lugar nenhum para tudo antes de começar.
+ * Na falha, a barra de estado diz o motivo. */
+static gboolean
+keep_backup(void)
+{
+    char *cur = NULL;
+    gsize len = 0;
+    GError *err = NULL;
+    if (!g_file_get_contents(wzp.path, &cur, &len, &err)) {
+        gboolean none = g_error_matches(err, G_FILE_ERROR, G_FILE_ERROR_NOENT);
+        g_error_free(err);
+        if (none && !g_file_test(wzp.path, G_FILE_TEST_IS_SYMLINK))
+            return TRUE;
+        gtk_label_set_text(GTK_LABEL(wzp.status),
+                           none ? _("The configuration file is a link to a missing file; nothing was changed.")
+                                : _("Could not keep the current file as .bak; nothing was changed."));
+        return FALSE;
+    }
+    char *bak = g_strdup_printf("%s.bak", wzp.path);
+    gboolean ok = g_file_set_contents(bak, cur, (gssize)len, NULL);
+    g_free(bak);
+    g_free(cur);
+    if (!ok)
+        gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not keep the current file as .bak; nothing was changed."));
+    return ok;
+}
+
 static void
 on_import_cfg(GtkButton *b, gpointer d)
 {
@@ -1437,19 +1465,14 @@ on_import_cfg(GtkButton *b, gpointer d)
         char *src = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
         char *txt = NULL;
         gsize len = 0;
-        if (g_file_get_contents(src, &txt, &len, NULL)) {
-            /* Cópia de segurança do atual antes de trocar. */
-            char *bak = g_strdup_printf("%s.bak", wzp.path);
-            char *cur = NULL;
-            gsize cl = 0;
-            if (g_file_get_contents(wzp.path, &cur, &cl, NULL))
-                g_file_set_contents(bak, cur, (gssize)cl, NULL);
-            g_file_set_contents(wzp.path, txt, (gssize)len, NULL);
-            g_free(cur);
-            g_free(bak);
-            wzp_reload_daemon();
-            gtk_label_set_text(GTK_LABEL(wzp.status), _("Imported. The previous settings were kept as .bak; reopen "
-                                                        "this window to see them."));
+        if (g_file_get_contents(src, &txt, &len, NULL) && keep_backup()) {
+            if (wz_config_replace(wzp.path, txt, len) == 0) {
+                wzp_reload_daemon();
+                gtk_label_set_text(GTK_LABEL(wzp.status), _("Imported. The previous settings were kept as .bak; "
+                                                            "reopen this window to see them."));
+            } else {
+                gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+            }
         }
         g_free(txt);
         g_free(src);
@@ -1465,11 +1488,15 @@ on_reset(GtkButton *b, gpointer d)
                                            _("Turn everything off and restore the default settings? The current file "
                                              "is kept as wmake-zones.conf.bak."));
     if (gtk_dialog_run(GTK_DIALOG(dl)) == GTK_RESPONSE_OK) {
-        run_cmd("--reset", NULL);
-        char *bak = g_strdup_printf("%s.bak", wzp.path);
-        g_rename(wzp.path, bak);
-        g_free(bak);
-        gtk_label_set_text(GTK_LABEL(wzp.status), _("Defaults restored; reopen this window."));
+        /* Vazio, o arquivo vale os padrões; um link (dotfiles) continua link. */
+        if (keep_backup()) {
+            run_cmd("--reset", NULL);
+            if (wz_config_replace(wzp.path, "", 0) == 0) {
+                gtk_label_set_text(GTK_LABEL(wzp.status), _("Defaults restored; reopen this window."));
+            } else {
+                gtk_label_set_text(GTK_LABEL(wzp.status), _("Could not write the configuration file."));
+            }
+        }
     }
     gtk_widget_destroy(dl);
 }

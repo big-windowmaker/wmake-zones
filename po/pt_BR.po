@@ -392,6 +392,14 @@ msgstr "o compositor não oferece o protocolo de ícones do wlmaker"
 msgid "Could not write the configuration file."
 msgstr "Não foi possível salvar o arquivo de configuração."
 
+#: src/prefs/wzp-main.c:1447 src/prefs/wzp-main.c:1455
+msgid "Could not keep the current file as .bak; nothing was changed."
+msgstr "Não foi possível guardar o arquivo atual como .bak; nada foi alterado."
+
+#: src/prefs/wzp-main.c:1446
+msgid "The configuration file is a link to a missing file; nothing was changed."
+msgstr "O arquivo de configuração é um link para um arquivo que não existe; nada foi alterado."
+
 #: src/prefs/wzp-main.c:86
 #, c-format
 msgid ""
