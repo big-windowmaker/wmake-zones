@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.6.1 — 2026-12-13
+
+- **Importar configurações** e **Restaurar padrões** com o arquivo num link
+  simbólico (dotfiles) gravam no destino do link; antes importar trocava o
+  link por um arquivo, e restaurar movia o link para o `.bak`.
+- Um link que não leva a lugar nenhum (dotfiles fora do lugar) é recusado em
+  toda gravação, não trocado por um arquivo: as Preferências avisam e não
+  mexem em nada, e as outras gravações falham com erro.
+
 ## 0.6.0 — 2026-12-12
 
 Rolagem contínua no Wayland, com o wlmaker do Big WindowMaker (pacote
