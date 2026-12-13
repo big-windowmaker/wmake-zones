@@ -331,6 +331,14 @@ msgstr ""
 msgid "Could not write the configuration file."
 msgstr ""
 
+#: src/prefs/wzp-main.c:1447 src/prefs/wzp-main.c:1455
+msgid "Could not keep the current file as .bak; nothing was changed."
+msgstr ""
+
+#: src/prefs/wzp-main.c:1446
+msgid "The configuration file is a link to a missing file; nothing was changed."
+msgstr ""
+
 #: src/prefs/wzp-main.c:86
 #, c-format
 msgid ""

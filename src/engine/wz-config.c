@@ -337,31 +337,47 @@ escape_value(FILE *f, const char *v)
 static int ini_set_unlocked(const char *path, const char *section, const char *key, const char *value);
 
 /*
- * Grava uma chave. O serviço e as preferências gravam o mesmo arquivo: uma
- * trava (arquivo .lock ao lado) faz de ler-alterar-renomear uma operação só,
- * e um link simbólico (dotfiles) é seguido, não trocado por um arquivo.
+ * O serviço e as preferências gravam o mesmo arquivo: uma trava (arquivo
+ * .lock ao lado) faz de ler-alterar-renomear uma operação só, e um link
+ * simbólico (dotfiles) é seguido, não trocado por um arquivo. Devolve o
+ * arquivo de verdade (em real, ou path), com a pasta criada e a trava em
+ * *lfd (-1 sem trava); NULL se não dá para gravar ali ou se o link não
+ * leva a lugar nenhum.
  */
-int
-wz_ini_set(const char *path, const char *section, const char *key, const char *value)
+static const char *
+lock_target(const char *path, char real[PATH_MAX], int *lfd)
 {
-    char real[PATH_MAX];
     const char *target = path;
+    struct stat st;
     if (realpath(path, real))
         target = real;
+    else if (lstat(path, &st) == 0 && S_ISLNK(st.st_mode))
+        return NULL; /* link quebrado (dotfiles fora do lugar): gravar ali o cortaria */
     char dir[PATH_MAX];
     snprintf(dir, sizeof dir, "%s", target);
     char *slash = strrchr(dir, '/');
     if (slash) {
         *slash = 0;
         if (mkdir_p(dir) < 0)
-            return -1;
+            return NULL;
     }
     char lock[PATH_MAX];
     if (snprintf(lock, sizeof lock, "%s.lock", target) >= (int)sizeof lock)
+        return NULL;
+    *lfd = open(lock, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (*lfd >= 0)
+        flock(*lfd, LOCK_EX);
+    return target;
+}
+
+int
+wz_ini_set(const char *path, const char *section, const char *key, const char *value)
+{
+    char real[PATH_MAX];
+    int lfd = -1;
+    const char *target = lock_target(path, real, &lfd);
+    if (!target)
         return -1;
-    int lfd = open(lock, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    if (lfd >= 0)
-        flock(lfd, LOCK_EX);
     int r = ini_set_unlocked(target, section, key, value);
     if (lfd >= 0)
         close(lfd); /* solta a trava */
@@ -374,25 +390,12 @@ wz_ini_set(const char *path, const char *section, const char *key, const char *v
 int
 wz_ini_set_many(const char *path, const char *section, const char *const *keys, const char *const *values, int n)
 {
-    char real[PATH_MAX];
-    const char *target = path;
-    if (realpath(path, real))
-        target = real;
-    char dir[PATH_MAX];
-    snprintf(dir, sizeof dir, "%s", target);
-    char *slash = strrchr(dir, '/');
-    if (slash) {
-        *slash = 0;
-        if (mkdir_p(dir) < 0)
-            return -1;
-    }
-    char lock[PATH_MAX], work[PATH_MAX + 32];
-    if (snprintf(lock, sizeof lock, "%s.lock", target) >= (int)sizeof lock)
+    char real[PATH_MAX], work[PATH_MAX + 32];
+    int lfd = -1;
+    const char *target = lock_target(path, real, &lfd);
+    if (!target)
         return -1;
     snprintf(work, sizeof work, "%s.many.%d", target, (int)getpid());
-    int lfd = open(lock, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    if (lfd >= 0)
-        flock(lfd, LOCK_EX);
     int r = 0, err;
     char *text = read_file(target, &err);
     if (!text && err != ENOENT)
@@ -408,6 +411,30 @@ wz_ini_set_many(const char *path, const char *section, const char *const *keys, 
     free(text);
     for (int i = 0; r == 0 && i < n; i++)
         r = ini_set_unlocked(work, section, keys[i], values[i]);
+    if (r == 0 && rename(work, target) != 0)
+        r = -1;
+    if (r != 0)
+        unlink(work);
+    if (lfd >= 0)
+        close(lfd);
+    return r;
+}
+
+int
+wz_config_replace(const char *path, const char *text, size_t len)
+{
+    char real[PATH_MAX], work[PATH_MAX + 32];
+    int lfd = -1;
+    const char *target = lock_target(path, real, &lfd);
+    if (!target)
+        return -1;
+    snprintf(work, sizeof work, "%s.new.%d", target, (int)getpid());
+    int r = 0;
+    int fd = open(work, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    if (fd < 0 || (len && write(fd, text, len) != (ssize_t)len))
+        r = -1;
+    if (fd >= 0 && close(fd) != 0)
+        r = -1;
     if (r == 0 && rename(work, target) != 0)
         r = -1;
     if (r != 0)

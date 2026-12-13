@@ -10,7 +10,7 @@ WLMAKER=/caminho/wlmaker tests/perf-wayland.py   # o mesmo na Rolagem do wlmaker
 
 ## Núcleo (`tests/test-engine.c`)
 
-931.773 verificações, com o mesmo resultado em -O0, -O2, AddressSanitizer,
+1.049.682 verificações, com o mesmo resultado em -O0, -O2, AddressSanitizer,
 UBSan e Valgrind (o CI roda o núcleo com os sanitizers):
 
 * análise e serialização (ida e volta estável; entradas inválidas
@@ -41,7 +41,7 @@ UBSan e Valgrind (o CI roda o núcleo com os sanitizers):
   escopos por monitor/área de trabalho, valores inválidos, espaços nas
   pontas, tab, CR/LF, arquivo com CRLF, link simbólico mantido).
 
-## X11 (`tests/x11-functional.sh`, 52 verificações)
+## X11 (`tests/x11-functional.sh`, até 56 verificações; 50 sem o GTK 3 do Python)
 
 Xvfb próprio (`-displayfd`, nunca o display do usuário) com o wmaker e
 xterms: o serviço sobe, desliga o `WindowSnapping`; arrastar mostra o
@@ -49,7 +49,7 @@ overlay e encaixa no quadrante; restaurar; Esc devolve; snap/move/undo pelo
 comando; Super+Z e tecla 3; troca de layout; mosaico com 3 e 4 janelas sem
 sobreposição, `float`, desligar devolve as posições; regra `float`; repouso
 sem acordadas; PSS; uma janela grande demais fica flutuando sem tirar do
-mosaico outra que só cabe sem ela; um cliente mudo não trava o serviço;
+mosaico outra que só cabe sem ela, e `windows -d` diz por quê; um cliente mudo não trava o serviço;
 `windows -l`; `zones off` encerra o serviço e devolve o `WindowSnapping`;
 nenhum overlay esquecido; o servidor X fecha com o serviço rodando e o
 socket de controle é apagado. Da 0.3: o painel de layouts aparece no
@@ -63,7 +63,7 @@ para 2 s).
 Fora da suíte (o Xvfb não troca de resolução), na VM: a troca de
 resolução devolve a janela à zona (ver [Vários monitores](multi-monitor.md)).
 
-## Vários monitores (`tests/x11-multimonitor.sh`, 13 verificações)
+## Vários monitores (`tests/x11-multimonitor.sh`, 17 verificações)
 
 Dois heads de 1280x800 num Xephyr (`+xinerama`) dentro de um Xvfb próprio;
 o RandR do Xephyr mostra um monitor só, como alguns drivers. Pula sem
@@ -71,7 +71,10 @@ Xephyr (`XEPHYR=/caminho/Xephyr`). Confere: os dois monitores pelo
 Xinerama e um mosaico em cada; uma coluna de ladrilhos (o Dock) que aparece
 e some refaz o mosaico; uma janela com tamanho mínimo que não cabe fica
 flutuando e entra quando passa a caber; uma janela levada para o outro
-monitor (como pelo teclado do Window Maker) entra no mosaico de lá.
+monitor (como pelo teclado do Window Maker) entra no mosaico de lá. Na
+Rolagem, uma faixa por monitor, nenhuma janela atravessa a divisa e as
+colunas que sobram ficam estacionadas; de volta às Zonas, nenhuma janela
+sobra à direita dos dois monitores.
 
 ## Dockapp (`tests/x11-dockapp.sh`, 35 verificações; também sem X Shape)
 
@@ -89,7 +92,10 @@ direito na borda abre o menu dele e soltar fora o fecha; arrastar o
 ladrilho solto até a coluna do Dock o encaixa; um clique sem arrastar
 continua trocando o modo.
 
-## Wayland (`tests/wayland-functional.sh`, 51 verificações; suíte `wayland` do meson)
+## Wayland (`tests/wayland-functional.sh`, até 53 verificações; suíte `wayland` do meson)
+
+Sem o `swaylock` ficam 51; sem o GtkLayerShell do Python, outras 2 ficam de fora, e
+com um wlmaker que não responde `windows -d`, outras 3.
 
 wlmaker aninhado no Xvfb (`WLR_BACKENDS=x11`, pixman) e janelas GTK 3
 nativas (`tests/tools/janela.py`): socket; arrasto encaixa exatamente no
