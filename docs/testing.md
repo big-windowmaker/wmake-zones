@@ -41,7 +41,7 @@ UBSan e Valgrind (o CI roda o núcleo com os sanitizers):
   escopos por monitor/área de trabalho, valores inválidos, espaços nas
   pontas, tab, CR/LF, arquivo com CRLF, link simbólico mantido).
 
-## X11 (`tests/x11-functional.sh`, 56 verificações)
+## X11 (`tests/x11-functional.sh`, até 56 verificações; 50 sem o GTK 3 do Python)
 
 Xvfb próprio (`-displayfd`, nunca o display do usuário) com o wmaker e
 xterms: o serviço sobe, desliga o `WindowSnapping`; arrastar mostra o
@@ -73,7 +73,8 @@ e some refaz o mosaico; uma janela com tamanho mínimo que não cabe fica
 flutuando e entra quando passa a caber; uma janela levada para o outro
 monitor (como pelo teclado do Window Maker) entra no mosaico de lá. Na
 Rolagem, uma faixa por monitor, nenhuma janela atravessa a divisa e as
-colunas que sobram ficam estacionadas; de volta às Zonas, todas na tela.
+colunas que sobram ficam estacionadas; de volta às Zonas, nenhuma janela
+sobra à direita dos dois monitores.
 
 ## Dockapp (`tests/x11-dockapp.sh`, 35 verificações; também sem X Shape)
 
@@ -91,7 +92,10 @@ direito na borda abre o menu dele e soltar fora o fecha; arrastar o
 ladrilho solto até a coluna do Dock o encaixa; um clique sem arrastar
 continua trocando o modo.
 
-## Wayland (`tests/wayland-functional.sh`, 53 verificações; suíte `wayland` do meson)
+## Wayland (`tests/wayland-functional.sh`, até 53 verificações; suíte `wayland` do meson)
+
+Sem o `swaylock` ficam 51; sem o GtkLayerShell do Python, outras 2 ficam de fora, e
+com um wlmaker que não responde `windows -d`, outras 3.
 
 wlmaker aninhado no Xvfb (`WLR_BACKENDS=x11`, pixman) e janelas GTK 3
 nativas (`tests/tools/janela.py`): socket; arrasto encaixa exatamente no
