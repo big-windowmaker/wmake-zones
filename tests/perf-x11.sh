@@ -33,8 +33,9 @@ mkdir -p "$GNUSTEP_USER_ROOT/Defaults" "$XDG_CONFIG_HOME/wmake-zones" "$XDG_RUNT
 chmod 700 "$XDG_RUNTIME_DIR"
 printf '{\n  WindowPlacement = manual;\n}\n' >"$GNUSTEP_USER_ROOT/Defaults/WindowMaker"
 printf '[General]\nZones=true\nLayout=quarters\nShowDelay=0\n' >"$XDG_CONFIG_HOME/wmake-zones/wmake-zones.conf"
+. "$(dirname "$0")/xvfb-options.sh"
 exec 9>"$TMP/dfd"
-"$XVFB" -displayfd 9 -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
+"$XVFB" -displayfd 9 -screen 0 1920x1080x24 "${XVFB_OPTIONS[@]}" -nolisten tcp >/dev/null 2>&1 &
 XPID=$!
 exec 9>&-
 for _ in $(seq 1 50); do [ -s "$TMP/dfd" ] && break; sleep 0.1; done

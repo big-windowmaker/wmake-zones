@@ -56,8 +56,9 @@ CONF=$XDG_CONFIG_HOME/wmake-zones/wmake-zones.conf
 printf '[General]\nZones=true\nLayout=halves\nDragFlow=layouts\nShowDelay=0\nGap=0\nOuterGap=0\n[Scroll]\nWidth=50\nGap=0\nOuterGap=0\n' >"$CONF"
 
 # O servidor escolhe um display livre (-displayfd): nunca o de outro.
+. "$(dirname "$0")/xvfb-options.sh"
 exec 9>"$TMP/displayfd"
-"$XVFB" -displayfd 9 -screen 0 1600x900x24 -nolisten tcp >"$TMP/xvfb.log" 2>&1 &
+"$XVFB" -displayfd 9 -screen 0 1600x900x24 "${XVFB_OPTIONS[@]}" -nolisten tcp >"$TMP/xvfb.log" 2>&1 &
 XPID=$!
 exec 9>&-
 for _ in $(seq 1 50); do [ -s "$TMP/displayfd" ] && break; sleep 0.1; done
