@@ -887,7 +887,7 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
     GtkWidget *mid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(vbox), mid, TRUE, TRUE, 0);
     e->canvas = gtk_drawing_area_new();
-    gtk_widget_set_size_request(e->canvas, 400, 300);
+    gtk_widget_set_size_request(e->canvas, 400, 200);
     gtk_widget_add_events(e->canvas, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
     g_signal_connect(e->canvas, "draw", G_CALLBACK(draw), e);
     g_signal_connect(e->canvas, "button-press-event", G_CALLBACK(on_press), e);
@@ -897,7 +897,11 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
 
     GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_set_size_request(side, 230, -1);
-    gtk_box_pack_start(GTK_BOX(mid), side, FALSE, FALSE, 0);
+    GtkWidget *side_scroll = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(side_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(side_scroll), FALSE);
+    gtk_container_add(GTK_CONTAINER(side_scroll), side);
+    gtk_box_pack_start(GTK_BOX(mid), side_scroll, FALSE, FALSE, 0);
 
     GtkWidget *zb = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(zb), 4);
