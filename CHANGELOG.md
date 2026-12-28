@@ -1,5 +1,11 @@
 # Mudanças
 
+## Não lançada
+
+- Preferências em telas pequenas: os textos quebram a linha e a janela cabe
+  entre o Dock e o Clip em 1024×768, com Sobre e Fechar à vista. Antes pedia
+  971 pixels de largura. O editor de zonas cabe também com letra grande.
+
 ## 0.6.1 — 2026-12-13
 
 - **Importar configurações** e **Restaurar padrões** com o arquivo num link

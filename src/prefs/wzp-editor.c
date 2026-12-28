@@ -870,7 +870,7 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
     /* Linha dos layouts. */
     GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
     gtk_box_pack_start(GTK_BOX(top), gtk_label_new(_("Layout:")), FALSE, FALSE, 0);
-    e->combo = gtk_combo_box_text_new();
+    e->combo = wzp_combo_new();
     gtk_box_pack_start(GTK_BOX(top), e->combo, TRUE, TRUE, 0);
     g_signal_connect(e->combo, "changed", G_CALLBACK(on_combo), e);
     gtk_box_pack_start(GTK_BOX(top), button(_("_New"), _("Create a new layout"), G_CALLBACK(on_new), e), FALSE, FALSE, 0);
@@ -887,7 +887,7 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
     GtkWidget *mid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(vbox), mid, TRUE, TRUE, 0);
     e->canvas = gtk_drawing_area_new();
-    gtk_widget_set_size_request(e->canvas, 520, 360);
+    gtk_widget_set_size_request(e->canvas, 400, 300);
     gtk_widget_add_events(e->canvas, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
     g_signal_connect(e->canvas, "draw", G_CALLBACK(draw), e);
     g_signal_connect(e->canvas, "button-press-event", G_CALLBACK(on_press), e);

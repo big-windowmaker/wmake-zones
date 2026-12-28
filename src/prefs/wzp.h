@@ -36,6 +36,7 @@ void wzp_draw_icon(cairo_t *cr, int kind, double size);
 GtkWidget *wzp_icon_widget(int kind, int size);
 
 /* wzp-main.c */
+GtkWidget *wzp_combo_new(void);
 int wzp_set(const char *section, const char *key, const char *value);
 int wzp_set_int(const char *section, const char *key, int v);
 void wzp_set_bool(const char *section, const char *key, int v);
