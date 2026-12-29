@@ -116,6 +116,15 @@ check "o serviço sobe e responde" '"$WZ" ping | grep -q pong'
 check "WindowSnapping do wmaker desligado com as zonas" '[ "$(wdread WindowMaker WindowSnapping)" = NO ]'
 menu_keys() { xprop -root -notype -len 4096 _WMAKER_COMMAND_KEYS; }
 check "teclas publicadas para o menu do wmaker" 'menu_keys | grep -qF "wmake-zones picker\\tMod4+z\\n"'
+OTHERS=$(for i in $(seq 1 600); do printf 'outro-programa --opcao-%04d\tMod4+F1\n' "$i"; done)
+xprop -root -f _WMAKER_COMMAND_KEYS 8u -set _WMAKER_COMMAND_KEYS "$OTHERS"
+"$WZ" reload >/dev/null
+sleep 0.5
+check "teclas de outros programas ficam, mesmo passando de 16 KiB" \
+	'xprop -root -notype -len 65536 _WMAKER_COMMAND_KEYS | grep -F "opcao-0600" | grep -qF "wmake-zones picker"'
+xprop -root -remove _WMAKER_COMMAND_KEYS
+"$WZ" reload >/dev/null
+sleep 0.5
 
 new_xterm 80x24+300+200 um; W1=$NEW
 eval "$(geom "$W1")"

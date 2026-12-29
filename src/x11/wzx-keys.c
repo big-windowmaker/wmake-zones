@@ -122,8 +122,8 @@ publish_keys(wzx *z)
     int format;
     unsigned long count, left;
     unsigned char *old = NULL;
-    if (XGetWindowProperty(z->dpy, z->root, prop, 0, 4096, False, utf8, &type, &format, &count, &left, &old) ==
-            Success &&
+    if (XGetWindowProperty(z->dpy, z->root, prop, 0, 0x1fffffff, False, utf8, &type, &format, &count, &left,
+                           &old) == Success &&
         old && format == 8) {
         char *save = NULL;
         for (char *l = strtok_r((char *)old, "\n", &save); l; l = strtok_r(NULL, "\n", &save))

@@ -153,26 +153,7 @@ draw(GtkWidget *w, cairo_t *cr, gpointer data)
 }
 
 static int
-divider_at(editor *e, double x, double y)
-{
-    int best = -1;
-    double bd = 7;
-    for (int i = 0; i < e->ndiv; i++) {
-        divider *d = &e->div[i];
-        double along = d->vertical ? y : x, across = d->vertical ? x : y;
-        if (along < d->a || along > d->b)
-            continue;
-        double dist = fabs(across - d->pos);
-        if (dist < bd) {
-            bd = dist;
-            best = i;
-        }
-    }
-    return best;
-}
-
-static int
-zone_at(editor *e, double x, double y)
+zone_at(editor *e, double x, double y, wz_rect *zone)
 {
     if (!e->tree)
         return -1;
@@ -180,9 +161,35 @@ zone_at(editor *e, double x, double y)
     int n = wz_compute(e->tree, (wz_rect){ e->screen.x + 3, e->screen.y + 3, e->screen.w - 6, e->screen.h - 6 }, 2, 0,
                        zr, 128);
     for (int i = 0; i < n && i < 128; i++)
-        if (wz_rect_contains(zr[i], (int)x, (int)y))
+        if (wz_rect_contains(zr[i], (int)x, (int)y)) {
+            if (zone)
+                *zone = zr[i];
             return i;
+        }
     return -1;
+}
+
+static int
+divider_at(editor *e, double x, double y)
+{
+    int best = -1;
+    /* Numa zona estreita a divisória cede o meio, para dar para selecioná-la. */
+    wz_rect zone;
+    int inside = zone_at(e, x, y, &zone) >= 0;
+    double best_dist = 7;
+    for (int i = 0; i < e->ndiv; i++) {
+        divider *d = &e->div[i];
+        double along = d->vertical ? y : x, across = d->vertical ? x : y;
+        if (along < d->a || along > d->b)
+            continue;
+        double reach = inside ? (d->vertical ? zone.w : zone.h) / 3.0 : 7;
+        double dist = fabs(across - d->pos);
+        if (dist < best_dist && dist < reach) {
+            best_dist = dist;
+            best = i;
+        }
+    }
+    return best;
 }
 
 /* ---- desfazer ------------------------------------------------------------ */
@@ -378,7 +385,7 @@ on_press(GtkWidget *w, GdkEventButton *ev, editor *e)
         e->drag_before = wz_serialize(e->tree);
         return TRUE;
     }
-    int z = zone_at(e, ev->x, ev->y);
+    int z = zone_at(e, ev->x, ev->y, NULL);
     if (z >= 0) {
         e->sel = z;
         refresh(e);
