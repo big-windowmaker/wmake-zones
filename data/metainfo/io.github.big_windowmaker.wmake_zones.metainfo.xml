@@ -86,6 +86,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.2" date="2026-12-29">
+      <description>
+        <p>The root menu of Window Maker shows the shortcut of each layout action, and Preferences and the zone editor fit a 1024×768 screen.</p>
+      </description>
+    </release>
     <release version="0.6.1" date="2026-12-13">
       <description>
         <p>Import settings and Restore defaults keep a symbolic link to the configuration file (dotfiles) and write to its target; a link to a missing file is refused.</p>

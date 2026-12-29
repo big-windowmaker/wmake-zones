@@ -1,6 +1,6 @@
 # Mudanças
 
-## Não lançada
+## 0.6.2 — 2026-12-29
 
 - No X11, o menu raiz do Window Maker mostra ao lado de cada item o atalho que
   o wmake-zones agarrou, também depois de trocá-lo nas Preferências. Pede o
