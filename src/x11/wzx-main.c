@@ -284,7 +284,6 @@ handle_event(wzx *z, XEvent *e)
          * do Esc mudam. */
         XRefreshKeyboardMapping(&e->xmapping);
         if (e->xmapping.request != MappingPointer) {
-            wzx_keys_ungrab(z);
             wzx_keys_grab(z);
             wzx_drag_init(z);
         }

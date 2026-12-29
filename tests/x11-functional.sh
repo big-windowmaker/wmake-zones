@@ -114,6 +114,8 @@ overlay_count() { xdotool search --classname wmake-zones-overlay 2>/dev/null | w
 echo "TAP version 13"
 check "o serviço sobe e responde" '"$WZ" ping | grep -q pong'
 check "WindowSnapping do wmaker desligado com as zonas" '[ "$(wdread WindowMaker WindowSnapping)" = NO ]'
+menu_keys() { xprop -root -notype -len 4096 _WMAKER_COMMAND_KEYS; }
+check "teclas publicadas para o menu do wmaker" 'menu_keys | grep -qF "wmake-zones picker\\tMod4+z\\n"'
 
 new_xterm 80x24+300+200 um; W1=$NEW
 eval "$(geom "$W1")"
@@ -352,6 +354,7 @@ for _ in $(seq 1 100); do kill -0 "$ZP" 2>/dev/null || break; sleep 0.1; done
 check "zones off: o serviço sai sozinho" '! kill -0 $ZP 2>/dev/null'
 check "zones off: WindowSnapping do usuário de volta" '[ "$(wdread WindowMaker WindowSnapping)" = YES ]'
 check "nenhum overlay esquecido" '[ "$(overlay_count)" -eq 0 ]'
+check "zones off: nenhuma tecla do wmake-zones no menu" '! menu_keys | grep -q "wmake-zones "'
 
 # Fim da sessão: o servidor X some com o serviço rodando; o socket de
 # controle não pode ficar para trás.

@@ -8,6 +8,7 @@
 #define _GNU_SOURCE
 #include "wzx.h"
 
+#include <X11/XKBlib.h>
 #include <X11/keysym.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,8 +102,53 @@ grab_handler(Display *d, XErrorEvent *e)
 /* NumLock e CapsLock não podem impedir o atalho. */
 static const unsigned ignore[] = { 0, LockMask, Mod2Mask, LockMask | Mod2Mask };
 
-void
-wzx_keys_ungrab(wzx *z)
+/* Conta ao Window Maker as teclas agarradas, para o menu raiz mostrá-las ao
+ * lado dos comandos: _WMAKER_COMMAND_KEYS, uma linha "comando\tteclas" por
+ * atalho. A propriedade tem linhas de outros programas, que ficam. */
+static void
+publish_keys(wzx *z)
+{
+    static const char own[] = "wmake-zones ";
+    Atom prop = XInternAtom(z->dpy, "_WMAKER_COMMAND_KEYS", False);
+    Atom utf8 = XInternAtom(z->dpy, "UTF8_STRING", False);
+    char *text = NULL;
+    size_t size = 0;
+    FILE *out = open_memstream(&text, &size);
+    if (!out)
+        return;
+
+    XGrabServer(z->dpy);
+    Atom type;
+    int format;
+    unsigned long count, left;
+    unsigned char *old = NULL;
+    if (XGetWindowProperty(z->dpy, z->root, prop, 0, 4096, False, utf8, &type, &format, &count, &left, &old) ==
+            Success &&
+        old && format == 8) {
+        char *save = NULL;
+        for (char *l = strtok_r((char *)old, "\n", &save); l; l = strtok_r(NULL, "\n", &save))
+            if (strncmp(l, own, sizeof own - 1) != 0)
+                fprintf(out, "%s\n", l);
+    }
+    if (old)
+        XFree(old);
+    for (int i = 0; i < WZ_KEY_N; i++) {
+        const char *key = XKeysymToString(XkbKeycodeToKeysym(z->dpy, z->keys[i].code, 0, 0));
+        unsigned m = z->keys[i].mods;
+        if (z->keys[i].grabbed && key)
+            fprintf(out, "%s%s\t%s%s%s%s%s\n", own, key_cmd[i], m & Mod4Mask ? "Mod4+" : "",
+                    m & ControlMask ? "Control+" : "", m & Mod1Mask ? "Mod1+" : "", m & ShiftMask ? "Shift+" : "",
+                    key);
+    }
+    if (fclose(out) == 0)
+        XChangeProperty(z->dpy, z->root, prop, utf8, 8, PropModeReplace, (unsigned char *)text, (int)size);
+    XUngrabServer(z->dpy);
+    XFlush(z->dpy);
+    free(text);
+}
+
+static void
+ungrab_keys(wzx *z)
 {
     for (int i = 0; i < WZ_KEY_N; i++) {
         if (!z->keys[i].grabbed)
@@ -114,9 +160,16 @@ wzx_keys_ungrab(wzx *z)
 }
 
 void
+wzx_keys_ungrab(wzx *z)
+{
+    ungrab_keys(z);
+    publish_keys(z);
+}
+
+void
 wzx_keys_grab(wzx *z)
 {
-    wzx_keys_ungrab(z);
+    ungrab_keys(z);
     XSync(z->dpy, False);
     int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(grab_handler);
     for (int i = 0; i < WZ_KEY_N; i++) {
@@ -147,6 +200,7 @@ wzx_keys_grab(wzx *z)
     }
     XSync(z->dpy, False);
     XSetErrorHandler(old);
+    publish_keys(z);
 }
 
 int

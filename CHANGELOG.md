@@ -2,6 +2,9 @@
 
 ## Não lançada
 
+- No X11, o menu raiz do Window Maker mostra ao lado de cada item o atalho que
+  o wmake-zones agarrou, também depois de trocá-lo nas Preferências. Pede o
+  Window Maker do Big WindowMaker, pacote 1:0.96.0.r130.g558e67f-36.
 - Preferências em telas pequenas: os textos quebram a linha e a janela cabe
   entre o Dock e o Clip em 1024×768, com Sobre e Fechar à vista. Antes pedia
   971 pixels de largura. O editor de zonas cabe também com letra grande e acima
