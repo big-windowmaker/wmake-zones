@@ -114,6 +114,17 @@ overlay_count() { xdotool search --classname wmake-zones-overlay 2>/dev/null | w
 echo "TAP version 13"
 check "o serviço sobe e responde" '"$WZ" ping | grep -q pong'
 check "WindowSnapping do wmaker desligado com as zonas" '[ "$(wdread WindowMaker WindowSnapping)" = NO ]'
+menu_keys() { xprop -root -notype -len 4096 _WMAKER_COMMAND_KEYS; }
+check "teclas publicadas para o menu do wmaker" 'menu_keys | grep -qF "wmake-zones picker\\tMod4+z\\n"'
+OTHERS=$(for i in $(seq 1 600); do printf 'outro-programa --opcao-%04d\tMod4+F1\n' "$i"; done)
+xprop -root -f _WMAKER_COMMAND_KEYS 8u -set _WMAKER_COMMAND_KEYS "$OTHERS"
+"$WZ" reload >/dev/null
+sleep 0.5
+check "teclas de outros programas ficam, mesmo passando de 16 KiB" \
+	'xprop -root -notype -len 65536 _WMAKER_COMMAND_KEYS | grep -F "opcao-0600" | grep -qF "wmake-zones picker"'
+xprop -root -remove _WMAKER_COMMAND_KEYS
+"$WZ" reload >/dev/null
+sleep 0.5
 
 new_xterm 80x24+300+200 um; W1=$NEW
 eval "$(geom "$W1")"
@@ -352,6 +363,14 @@ for _ in $(seq 1 100); do kill -0 "$ZP" 2>/dev/null || break; sleep 0.1; done
 check "zones off: o serviço sai sozinho" '! kill -0 $ZP 2>/dev/null'
 check "zones off: WindowSnapping do usuário de volta" '[ "$(wdread WindowMaker WindowSnapping)" = YES ]'
 check "nenhum overlay esquecido" '[ "$(overlay_count)" -eq 0 ]'
+check "zones off: nenhuma tecla do wmake-zones no menu" '! menu_keys | grep -q "wmake-zones "'
+
+# Com o serviço parado, o item do menu abre o editor assim mesmo.
+mkdir "$TMP/prefs"
+printf '#!/bin/sh\necho "$@"\n' >"$TMP/prefs/wmake-zones-prefs"
+chmod +x "$TMP/prefs/wmake-zones-prefs"
+check "zones off: o editor e as preferências abrem" '[ "$(PATH=$TMP/prefs:$PATH "$WZ" editor; PATH=$TMP/prefs:$PATH "$WZ" prefs keys)" = "--editor
+--keys" ]'
 
 # Fim da sessão: o servidor X some com o serviço rodando; o socket de
 # controle não pode ficar para trás.

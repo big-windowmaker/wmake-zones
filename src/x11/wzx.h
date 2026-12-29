@@ -398,6 +398,9 @@ int wzx_moddrag_event(wzx *z, XEvent *e);
 int wzx_ipc_listen(wzx *z);
 void wzx_ipc_accept(wzx *z);
 void wzx_ipc_close(wzx *z);
+/* Os comandos "editor" e "prefs [página]" na opção do wmake-zones-prefs; 0 se
+ * cmd não é um deles. */
+int wzx_prefs_option(const char *cmd, const char *arg, char *out, size_t outlen);
 /* Executa um comando (IPC, atalho, dockapp). out pode ser NULL. */
 void wzx_command(wzx *z, const char *line, char *out, size_t outlen);
 /* Próximo/anterior layout do monitor mon (e grava). */

@@ -153,26 +153,7 @@ draw(GtkWidget *w, cairo_t *cr, gpointer data)
 }
 
 static int
-divider_at(editor *e, double x, double y)
-{
-    int best = -1;
-    double bd = 7;
-    for (int i = 0; i < e->ndiv; i++) {
-        divider *d = &e->div[i];
-        double along = d->vertical ? y : x, across = d->vertical ? x : y;
-        if (along < d->a || along > d->b)
-            continue;
-        double dist = fabs(across - d->pos);
-        if (dist < bd) {
-            bd = dist;
-            best = i;
-        }
-    }
-    return best;
-}
-
-static int
-zone_at(editor *e, double x, double y)
+zone_at(editor *e, double x, double y, wz_rect *zone)
 {
     if (!e->tree)
         return -1;
@@ -180,9 +161,35 @@ zone_at(editor *e, double x, double y)
     int n = wz_compute(e->tree, (wz_rect){ e->screen.x + 3, e->screen.y + 3, e->screen.w - 6, e->screen.h - 6 }, 2, 0,
                        zr, 128);
     for (int i = 0; i < n && i < 128; i++)
-        if (wz_rect_contains(zr[i], (int)x, (int)y))
+        if (wz_rect_contains(zr[i], (int)x, (int)y)) {
+            if (zone)
+                *zone = zr[i];
             return i;
+        }
     return -1;
+}
+
+static int
+divider_at(editor *e, double x, double y)
+{
+    int best = -1;
+    /* Numa zona estreita a divisória cede o meio, para dar para selecioná-la. */
+    wz_rect zone;
+    int inside = zone_at(e, x, y, &zone) >= 0;
+    double best_dist = 7;
+    for (int i = 0; i < e->ndiv; i++) {
+        divider *d = &e->div[i];
+        double along = d->vertical ? y : x, across = d->vertical ? x : y;
+        if (along < d->a || along > d->b)
+            continue;
+        double reach = inside ? (d->vertical ? zone.w : zone.h) / 3.0 : 7;
+        double dist = fabs(across - d->pos);
+        if (dist < best_dist && dist < reach) {
+            best_dist = dist;
+            best = i;
+        }
+    }
+    return best;
 }
 
 /* ---- desfazer ------------------------------------------------------------ */
@@ -378,7 +385,7 @@ on_press(GtkWidget *w, GdkEventButton *ev, editor *e)
         e->drag_before = wz_serialize(e->tree);
         return TRUE;
     }
-    int z = zone_at(e, ev->x, ev->y);
+    int z = zone_at(e, ev->x, ev->y, NULL);
     if (z >= 0) {
         e->sel = z;
         refresh(e);
@@ -870,7 +877,7 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
     /* Linha dos layouts. */
     GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
     gtk_box_pack_start(GTK_BOX(top), gtk_label_new(_("Layout:")), FALSE, FALSE, 0);
-    e->combo = gtk_combo_box_text_new();
+    e->combo = wzp_combo_new();
     gtk_box_pack_start(GTK_BOX(top), e->combo, TRUE, TRUE, 0);
     g_signal_connect(e->combo, "changed", G_CALLBACK(on_combo), e);
     gtk_box_pack_start(GTK_BOX(top), button(_("_New"), _("Create a new layout"), G_CALLBACK(on_new), e), FALSE, FALSE, 0);
@@ -887,7 +894,7 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
     GtkWidget *mid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(vbox), mid, TRUE, TRUE, 0);
     e->canvas = gtk_drawing_area_new();
-    gtk_widget_set_size_request(e->canvas, 520, 360);
+    gtk_widget_set_size_request(e->canvas, 400, 200);
     gtk_widget_add_events(e->canvas, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
     g_signal_connect(e->canvas, "draw", G_CALLBACK(draw), e);
     g_signal_connect(e->canvas, "button-press-event", G_CALLBACK(on_press), e);
@@ -897,7 +904,11 @@ wzp_editor_window(GtkWindow *parent, const char *layout_id)
 
     GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_set_size_request(side, 230, -1);
-    gtk_box_pack_start(GTK_BOX(mid), side, FALSE, FALSE, 0);
+    GtkWidget *side_scroll = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(side_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(side_scroll), FALSE);
+    gtk_container_add(GTK_CONTAINER(side_scroll), side);
+    gtk_box_pack_start(GTK_BOX(mid), side_scroll, FALSE, FALSE, 0);
 
     GtkWidget *zb = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(zb), 4);

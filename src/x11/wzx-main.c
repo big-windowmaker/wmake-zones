@@ -284,7 +284,6 @@ handle_event(wzx *z, XEvent *e)
          * do Esc mudam. */
         XRefreshKeyboardMapping(&e->xmapping);
         if (e->xmapping.request != MappingPointer) {
-            wzx_keys_ungrab(z);
             wzx_keys_grab(z);
             wzx_drag_init(z);
         }
@@ -532,6 +531,13 @@ client(int argc, char **argv)
             puts("running=no");
             free(path);
             return 0;
+        }
+        char page[48];
+        if (wzx_prefs_option(argv[1], argc >= 3 ? argv[2] : NULL, page, sizeof page)) {
+            free(path);
+            execlp("wmake-zones-prefs", "wmake-zones-prefs", page, (char *)NULL);
+            fprintf(stderr, "wmake-zones: wmake-zones-prefs: %s\n", strerror(errno));
+            return 1;
         }
         fprintf(stderr, "wmake-zones: %s (%s)\n", _("the service is not running"), path ? path : _("no display"));
         free(path);

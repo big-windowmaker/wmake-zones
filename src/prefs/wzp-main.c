@@ -176,8 +176,21 @@ static GtkWidget *
 label(const char *t)
 {
     GtkWidget *l = gtk_label_new(t);
+    gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
     gtk_label_set_xalign(GTK_LABEL(l), 0);
     return l;
+}
+
+/* A opção mais longa não dita a largura mínima da janela. */
+GtkWidget *
+wzp_combo_new(void)
+{
+    GtkWidget *c = gtk_combo_box_text_new();
+    GList *cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(c));
+    for (GList *i = cells; i; i = i->next)
+        g_object_set(i->data, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    g_list_free(cells);
+    return c;
 }
 
 /* Um rótulo na primeira coluna de uma grade dá nome ao controle ao lado, para o leitor de tela. */
@@ -226,6 +239,7 @@ static GtkWidget *
 check(const char *text, const char *section, const char *key, int value, const char *tip)
 {
     GtkWidget *c = gtk_check_button_new_with_mnemonic(text);
+    gtk_label_set_line_wrap(GTK_LABEL(gtk_bin_get_child(GTK_BIN(c))), TRUE);
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c), value);
     if (tip)
         gtk_widget_set_tooltip_text(c, tip);
@@ -263,7 +277,7 @@ on_combo_id(GtkComboBox *c, keyref *r)
 static GtkWidget *
 combo(const char *section, const char *key, const char *active, const char *const *pairs)
 {
-    GtkWidget *c = gtk_combo_box_text_new();
+    GtkWidget *c = wzp_combo_new();
     for (int i = 0; pairs[i]; i += 2)
         gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(c), pairs[i], _(pairs[i + 1]));
     gtk_combo_box_set_active_id(GTK_COMBO_BOX(c), active);
@@ -276,7 +290,7 @@ combo(const char *section, const char *key, const char *active, const char *cons
 static GtkWidget *
 layout_combo(const char *section, const char *key, const char *active, int with_inherit)
 {
-    GtkWidget *c = gtk_combo_box_text_new();
+    GtkWidget *c = wzp_combo_new();
     if (with_inherit)
         gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(c), "", _("(same as the general layout)"));
     for (int i = 0; i < wzp.cfg.nlayouts; i++)
@@ -376,7 +390,7 @@ page_general(void)
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *g = grid();
     gtk_grid_attach(GTK_GRID(g), label(_("Mode:")), 0, 0, 1, 1);
-    GtkWidget *mc = gtk_combo_box_text_new();
+    GtkWidget *mc = wzp_combo_new();
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(mc), "zones", _("Zones: snap windows while dragging them"));
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(mc), "tiling", _("Tiling: arrange windows automatically"));
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(mc), "scroll", _("Scrolling: columns on a strip wider than the screen"));
@@ -386,10 +400,9 @@ page_general(void)
     gtk_widget_set_hexpand(mc, TRUE);
     gtk_grid_attach(GTK_GRID(g), mc, 1, 0, 2, 1);
     GtkWidget *mem = label(_("Each mode remembers its own arrangement: switching back puts every window where it was."));
-    gtk_label_set_line_wrap(GTK_LABEL(mem), TRUE);
     gtk_grid_attach(GTK_GRID(g), mem, 0, 1, 3, 1);
     gtk_grid_attach(GTK_GRID(g), label(_("Layout:")), 0, 2, 1, 1);
-    GtkWidget *lc = gtk_combo_box_text_new();
+    GtkWidget *lc = wzp_combo_new();
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(lc), "", _("Automatic (by the monitor's shape)"));
     for (int i = 0; i < wzp.cfg.nlayouts; i++)
         gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(lc), wzp.cfg.layouts[i].id, wzp_layout_label(&wzp.cfg.layouts[i]));
@@ -450,7 +463,6 @@ page_general(void)
                               "move only when you drop them on a zone. Auto Tiling arranges them by itself; it stays "
                               "off until you turn it on. Left click on the wmake-zones tile in the Dock switches "
                               "between the two; the middle click turns everything off and back on."));
-    gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
     gtk_box_pack_start(GTK_BOX(box), note, FALSE, FALSE, 0);
     return box;
 }
@@ -574,7 +586,6 @@ page_tiling(void)
     GtkWidget *n = label(_("Dialogs, menus, fixed-size and full-screen windows are never tiled. A window whose minimum "
                            "size does not fit its cell floats. Drag a tiled window onto another to swap them; "
                            "Super+Ctrl+F floats or tiles the active window."));
-    gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
     gtk_box_pack_start(GTK_BOX(box), n, FALSE, FALSE, 0);
     return box;
 }
@@ -742,7 +753,6 @@ page_scroll(void)
                            "beside the screen, and focusing one scrolls to it. Super+Alt+arrows change the focus, "
                            "Super+Shift+arrows move the column, Super+Ctrl+= and Super+Ctrl+- change its width, "
                            "Super+Ctrl+Home/End go to the first or last column."));
-    gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
     gtk_box_pack_start(GTK_BOX(box), n, FALSE, FALSE, 0);
     return box;
 }
@@ -811,7 +821,7 @@ page_monitors(void)
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *g = grid();
     gtk_grid_attach(GTK_GRID(g), label(_("Monitor:")), 0, 0, 1, 1);
-    mp.mon = gtk_combo_box_text_new();
+    mp.mon = wzp_combo_new();
     gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(mp.mon), "", _("All monitors"));
     /* Nomes como o serviço os vê (XRandR / wlroots). */
     char out[8192];
@@ -850,7 +860,6 @@ page_monitors(void)
     mon_rebuild();
     GtkWidget *n = label(_("A monitor or workspace without its own settings follows the general ones. When a monitor is "
                            "unplugged, its windows are arranged again on the remaining monitors."));
-    gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
     gtk_box_pack_start(GTK_BOX(box), n, FALSE, FALSE, 0);
     return box;
 }
@@ -895,7 +904,6 @@ page_appearance(void)
     GtkWidget *n = label(_("The overlay, the Dock tile and the menus follow the active Window Maker theme "
                            "(big-wm-theme light or dark). Translucency needs a compositor (picom); without one the "
                            "zones are drawn as outlines with a striped target."));
-    gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
     gtk_box_pack_start(GTK_BOX(box), n, FALSE, FALSE, 0);
     return box;
 }
@@ -1329,7 +1337,6 @@ compat_frame(void)
     GtkWidget *n = label(_("A window whose minimum size is larger than its cell floats instead of overlapping the "
                            "others (GTK4 and libadwaita applications often ask for large minimum sizes); with "
                            "fewer windows, or with a wider layout, it comes back to the tiling."));
-    gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
     gtk_box_pack_start(GTK_BOX(v), n, FALSE, FALSE, 0);
     return frame(_("Application compatibility"), v);
 }
@@ -1379,7 +1386,6 @@ page_rules(void)
     gtk_box_pack_start(GTK_BOX(box), compat_frame(), TRUE, TRUE, 0);
     GtkWidget *n = label(_("Windows are matched by their class (WM_CLASS on X11, app_id on Wayland), not by the title, "
                            "which changes. What you do by hand wins over a rule until the window is closed."));
-    gtk_label_set_line_wrap(GTK_LABEL(n), TRUE);
     gtk_box_pack_start(GTK_BOX(box), n, FALSE, FALSE, 0);
     return box;
 }
@@ -1604,7 +1610,7 @@ build(const char *first)
     wzp.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(wzp.window), _("wmake-zones Preferences"));
     gtk_window_set_icon_name(GTK_WINDOW(wzp.window), "wmake-zones");
-    gtk_window_set_default_size(GTK_WINDOW(wzp.window), 640, 520);
+    gtk_window_set_default_size(GTK_WINDOW(wzp.window), 860, 560);
     g_signal_connect(wzp.window, "destroy", G_CALLBACK(gtk_main_quit), NULL);
     GtkWidget *v = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_container_set_border_width(GTK_CONTAINER(v), 8);
