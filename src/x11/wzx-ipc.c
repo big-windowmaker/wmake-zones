@@ -437,6 +437,22 @@ status(wzx *z, char *out, size_t len)
             outf(out, len, "conflict=%s %s\n", wz_key_name(i), z->cfg.keys[i]);
 }
 
+int
+wzx_prefs_option(const char *cmd, const char *arg, char *out, size_t outlen)
+{
+    if (!strcmp(cmd, "editor")) {
+        snprintf(out, outlen, "--editor");
+        return 1;
+    }
+    if (strcmp(cmd, "prefs"))
+        return 0;
+    /* Página opcional: general, zones, tiling, scroll, monitors, appearance,
+     * keys, rules, advanced. */
+    int named = arg && strlen(arg) < 40 && strspn(arg, "abcdefghijklmnopqrstuvwxyz") == strlen(arg);
+    snprintf(out, outlen, "--%s", named ? arg : "general");
+    return 1;
+}
+
 void
 wzx_command(wzx *z, const char *line, char *out, size_t outlen)
 {
@@ -445,6 +461,7 @@ wzx_command(wzx *z, const char *line, char *out, size_t outlen)
     char *nl = strpbrk(buf, "\r\n");
     if (nl)
         *nl = 0;
+    char page[48];
     char *arg = strchr(buf, ' ');
     if (arg)
         *arg++ = 0;
@@ -515,14 +532,7 @@ wzx_command(wzx *z, const char *line, char *out, size_t outlen)
                  z->cfg.layouts[i].tree);
     } else if (!strcmp(cmd, "picker")) {
         wzx_picker_open(z);
-    } else if (!strcmp(cmd, "editor")) {
-        spawn("wmake-zones-prefs", "--editor");
-    } else if (!strcmp(cmd, "prefs")) {
-        /* Página opcional: general, zones, tiling, scroll, monitors,
-         * appearance, keys, rules, advanced. */
-        char page[48] = "--general";
-        if (arg && strlen(arg) < 40 && strspn(arg, "abcdefghijklmnopqrstuvwxyz") == strlen(arg))
-            snprintf(page, sizeof page, "--%s", arg);
+    } else if (wzx_prefs_option(cmd, arg, page, sizeof page)) {
         spawn("wmake-zones-prefs", page);
     } else if (!strcmp(cmd, "arrange")) {
         arrange(z);

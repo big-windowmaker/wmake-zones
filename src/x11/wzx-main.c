@@ -532,6 +532,13 @@ client(int argc, char **argv)
             free(path);
             return 0;
         }
+        char page[48];
+        if (wzx_prefs_option(argv[1], argc >= 3 ? argv[2] : NULL, page, sizeof page)) {
+            free(path);
+            execlp("wmake-zones-prefs", "wmake-zones-prefs", page, (char *)NULL);
+            fprintf(stderr, "wmake-zones: wmake-zones-prefs: %s\n", strerror(errno));
+            return 1;
+        }
         fprintf(stderr, "wmake-zones: %s (%s)\n", _("the service is not running"), path ? path : _("no display"));
         free(path);
         return 1;
