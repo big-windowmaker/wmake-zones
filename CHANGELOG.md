@@ -1,5 +1,10 @@
 # Mudanças
 
+## 0.6.3 — 2027-01-02
+
+- A página do programa na central de aplicativos mostra as mesmas capturas do
+  README, com o logo novo do Big WindowMaker; antes eram as da versão 0.2.0.
+
 ## 0.6.2 — 2026-12-29
 
 - No X11, o menu raiz do Window Maker mostra ao lado de cada item o atalho que

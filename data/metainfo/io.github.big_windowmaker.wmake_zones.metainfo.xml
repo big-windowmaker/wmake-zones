@@ -45,19 +45,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Zones while dragging a window</caption>
-      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/v0.2.0/docs/screenshots/x11-zonas.png</image>
+      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/main/docs/screenshots/x11-painel-layouts.png</image>
     </screenshot>
     <screenshot>
       <caption>Automatic tiling</caption>
-      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/v0.2.0/docs/screenshots/x11-mosaico.png</image>
+      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/main/docs/screenshots/x11-mosaico.png</image>
     </screenshot>
     <screenshot>
       <caption>Zone editor</caption>
-      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/v0.2.0/docs/screenshots/editor.png</image>
+      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/main/docs/screenshots/editor.png</image>
     </screenshot>
     <screenshot>
       <caption>Preferences</caption>
-      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/v0.2.0/docs/screenshots/preferencias.png</image>
+      <image>https://raw.githubusercontent.com/big-windowmaker/wmake-zones/main/docs/screenshots/preferencias.png</image>
     </screenshot>
   </screenshots>
   <categories>
@@ -86,6 +86,11 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.3" date="2027-01-02">
+      <description>
+        <p>The screenshots are the ones in the README, with the new Big WindowMaker logo.</p>
+      </description>
+    </release>
     <release version="0.6.2" date="2026-12-29">
       <description>
         <p>The root menu of Window Maker shows the shortcut of each layout action, and Preferences and the zone editor fit a 1024×768 screen.</p>
